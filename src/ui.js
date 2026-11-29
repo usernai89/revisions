@@ -63,6 +63,24 @@ export function confirmDialog(message, { ok = 'Confirmer', cancel = 'Annuler', d
   });
 }
 
+/** Fenêtre de saisie (remplace prompt(), en français). Renvoie le texte ou null. */
+export function promptDialog(title, value = '', { ok = 'Enregistrer' } = {}) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-back';
+    wrap.innerHTML = `<form class="modal" role="dialog" aria-modal="true"><p>${esc(title)}</p>
+      <input type="text" maxlength="80" value="${esc(value)}" style="margin-bottom:14px">
+      <div class="row end"><button type="button" class="btn ghost" data-r="0">Annuler</button><button class="btn primary">${esc(ok)}</button></div></form>`;
+    const input = wrap.querySelector('input');
+    const close = (v) => { wrap.remove(); resolve(v); };
+    wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-r="0"]')) close(null); });
+    wrap.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); close(input.value.trim() || null); });
+    document.body.appendChild(wrap);
+    input.focus();
+    input.select();
+  });
+}
+
 /** Anneau de progression. */
 export function ring(percent, size = 56, color = 'var(--primary)') {
   const r = (size - 8) / 2;

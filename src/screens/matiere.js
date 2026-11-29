@@ -1,10 +1,10 @@
 // Page d'une matière : cours, objectifs, flashcards, exercices, résultats, historique, notions.
-import { db } from '../core/db.js';
+import { db, listSubtopics, addSubtopic, renameSubtopic, deleteSubtopic } from '../core/db.js';
 import { subjectById } from '../core/subjects.js';
 import { itemStats, revisionsOverview } from '../core/planning.js';
 import { isMastered, needsReview, statusLabel } from '../core/srs.js';
 import { longDate, todayStr, DAY_NAMES } from '../core/dates.js';
-import { icon, esc, pageHeader, bar, empty, plural, queryParams } from '../ui.js';
+import { icon, esc, pageHeader, bar, empty, plural, queryParams, toast, confirmDialog, promptDialog } from '../ui.js';
 
 const TABS = [['cours', 'Cours'], ['objectifs', 'Objectifs'], ['flashcards', 'Flashcards'], ['exercices', 'Exercices'],
   ['resultats', 'Résultats'], ['historique', 'Historique'], ['notions', 'Notions']];
@@ -12,28 +12,48 @@ const TABS = [['cours', 'Cours'], ['objectifs', 'Objectifs'], ['flashcards', 'Fl
 export async function render(app, id) {
   const s = subjectById(id);
   if (!s) { location.hash = '#/matieres'; return; }
-  const tab = queryParams().onglet || 'cours';
-  const [courses, items, quizzes, attempts, rev] = await Promise.all([
+  const qp = queryParams();
+  const tab = qp.onglet || 'cours';
+  const sous = qp.sous || ''; // '' = toutes, 'aucune' = sans sous-matière, sinon l'identifiant
+  const [allCourses, allItems, allQuizzes, allAttempts, rev, subtopics] = await Promise.all([
     db.courses.where('subjectId').equals(id).reverse().sortBy('createdAt'),
     db.items.where('subjectId').equals(id).toArray(),
     db.quizzes.where('subjectId').equals(id).reverse().sortBy('ts'),
     db.attempts.where('subjectId').equals(id).reverse().sortBy('ts'),
     revisionsOverview(),
+    listSubtopics(id),
   ]);
+  // Filtre par sous-matière : on garde les cours de la sous-matière choisie et tout ce qui en dépend.
+  const inScope = (c) => !sous || (sous === 'aucune' ? !c.subtopicId : c.subtopicId === Number(sous));
+  const courses = allCourses.filter(inScope);
+  const ids = new Set(courses.map((c) => c.id));
+  const keep = (x) => !sous || ids.has(x.courseId);
+  const items = allItems.filter(keep);
+  const quizzes = allQuizzes.filter((x) => !sous || (x.courseId ? ids.has(x.courseId) : false));
+  const attempts = allAttempts.filter(keep);
+  const current = subtopics.find((t) => String(t.id) === sous);
+  const sousParam = sous && sous !== 'aucune' ? `&sous=${sous}` : '';
+  const subName = (sid) => subtopics.find((t) => t.id === sid)?.name;
   const st = itemStats(items);
   const title = (cid) => courses.find((c) => c.id === cid)?.title ?? 'Cours supprimé';
   const exLabel = s.mode === 'crocs' ? 'CROCS' : 'QCM';
 
   let body = '';
   if (tab === 'cours') {
-    body = courses.length ? courses.map((c) => {
+    const card = (c) => {
       const cst = itemStats(items.filter((i) => i.courseId === c.id));
       return `<a class="card" style="display:block;color:inherit;text-decoration:none" href="#/cours/${c.id}">
         <div class="row between"><b>${esc(c.title)}</b>${statusTag(c, cst)}</div>
         <p class="muted small">${esc(c.fileName)} · ${plural(cst.total, 'exercice')} · importé le ${longDate(localDate(c.createdAt), false)}</p>
         ${bar(cst.percent, s.color)}</a>`;
-    }).join('') : empty('Aucun cours dans cette matière.', '');
-    body += `<a class="btn primary block" style="margin-top:12px" href="#/importer?matiere=${id}">${icon('upload')} Importer un cours de ${esc(s.short.toLowerCase())}</a>`;
+    };
+    if (!courses.length) body = empty(sous ? 'Aucun cours dans cette sous-matière.' : 'Aucun cours dans cette matière.', '');
+    else if (sous || !subtopics.length) body = courses.map(card).join('');
+    else {
+      const groups = [...subtopics.map((t) => [t.name, courses.filter((c) => c.subtopicId === t.id)]), ['Sans sous-matière', courses.filter((c) => !c.subtopicId || !subName(c.subtopicId))]];
+      body = groups.filter(([, list]) => list.length).map(([name, list]) => `<div class="objective-title">${esc(name)} · ${list.length}</div>${list.map(card).join('')}`).join('');
+    }
+    body += `<a class="btn primary block" style="margin-top:12px" href="#/importer?matiere=${id}${sousParam}">${icon('upload')} Importer un cours${current ? ` dans « ${esc(current.name)} »` : ` de ${esc(s.short.toLowerCase())}`}</a>`;
   } else if (tab === 'objectifs') {
     const withObj = courses.filter((c) => c.objectives?.length);
     body = withObj.length ? withObj.map((c) => `<div class="card"><b>${esc(c.title)}</b><ol class="small" style="padding-left:20px;margin:8px 0 0">
@@ -42,12 +62,12 @@ export async function render(app, id) {
   } else if (tab === 'flashcards') {
     const f = itemStats(items.filter((i) => i.type === 'flashcard'));
     body = `<div class="card stack"><div class="stats3"><div class="stat"><b>${f.total}</b><span>cartes</span></div><div class="stat"><b>${f.mastered}</b><span>maîtrisées</span></div><div class="stat"><b>${f.due}</b><span>à revoir</span></div></div>
-      <a class="btn primary block" href="#/flashcards?matiere=${id}&mode=revision">${icon('cards')} Réviser les cartes du jour</a>
-      <a class="btn soft block" href="#/flashcards?matiere=${id}&mode=tout">Toutes les cartes de la matière</a>
+      <a class="btn primary block" href="#/flashcards?matiere=${id}${sousParam}&mode=revision">${icon('cards')} Réviser les cartes du jour</a>
+      <a class="btn soft block" href="#/flashcards?matiere=${id}${sousParam}&mode=tout">Toutes les cartes ${current ? 'de la sous-matière' : 'de la matière'}</a>
       <a class="btn ghost block" href="#/flashcards?matiere=${id}&creer=1">${icon('plus')} Créer une flashcard</a></div>`;
   } else if (tab === 'exercices') {
     const ex = itemStats(items.filter((i) => i.type === (s.mode === 'crocs' ? 'croc' : 'qcm')));
-    const href = s.mode === 'crocs' ? `#/crocs?matiere=${id}` : `#/qcm?matiere=${id}`;
+    const href = s.mode === 'crocs' ? `#/crocs?matiere=${id}${sousParam}` : `#/qcm?matiere=${id}${sousParam}${sousParam ? '&mode=tout&n=20' : ''}`;
     body = `<div class="card stack"><p>${s.mode === 'crocs' ? 'En sémiologie, les exercices sont des CROCS (questions-réponses) construits à partir des objectifs de tes cours.' : 'QCM générés à partir de tes cours, avec correction et justification.'}</p>
       <div class="stats3"><div class="stat"><b>${ex.total}</b><span>${exLabel}</span></div><div class="stat"><b>${ex.mastered}</b><span>maîtrisés</span></div><div class="stat"><b>${ex.toReview}</b><span>à revoir</span></div></div>
       <a class="btn primary block" href="${href}">${icon(s.mode === 'crocs' ? 'croc' : 'quiz')} Ouvrir les ${exLabel}</a></div>`;
@@ -76,10 +96,38 @@ export async function render(app, id) {
       <div class="card"><h3>Notions importantes des cours (${notions.length})</h3>${notions.length ? `<ul class="small">${notions.slice(0, 120).map((n) => `<li>${esc(n.text)} <span class="src">${esc(n.loc)}</span></li>`).join('')}</ul>` : '<p class="muted small">Aucune notion repérée.</p>'}</div>`;
   }
 
-  app.innerHTML = `${pageHeader(s.name, { back: '#/matieres', sub: `${DAY_NAMES[s.day]} · ${plural(courses.length, 'cours', 'cours')} · ${st.percent} % maîtrisé` })}
+  const chip = (val, label, n) => `<button class="${val === sous ? 'active' : ''}" data-sous="${val}">${esc(label)}${n !== undefined ? ` · ${n}` : ''}</button>`;
+  const noneCount = allCourses.filter((c) => !c.subtopicId).length;
+  app.innerHTML = `${pageHeader(s.name, { back: '#/matieres', sub: `${DAY_NAMES[s.day]} · ${current ? `${esc(current.name)} · ` : ''}${plural(courses.length, 'cours', 'cours')} · ${st.percent} % maîtrisé` })}
+    <div class="sec-head" style="margin-bottom:6px"><h3>Sous-matières</h3><button class="btn sm ghost" id="addSub">${icon('plus')} Ajouter</button></div>
+    <div class="tabs subtabs">${chip('', 'Toutes', allCourses.length)}${subtopics.map((t) => chip(String(t.id), t.name, allCourses.filter((c) => c.subtopicId === t.id).length)).join('')}${subtopics.length && noneCount ? chip('aucune', 'Sans sous-matière', noneCount) : ''}</div>
+    ${!subtopics.length ? '<p class="small muted" style="margin:-6px 0 12px">Crée des sous-matières pour ranger tes cours (ex. : cardiologie, pneumologie…).</p>' : ''}
+    ${current ? `<div class="row" style="margin:-4px 0 12px"><button class="btn sm soft" id="renSub">${icon('edit')} Renommer</button><button class="btn sm ghost" id="delSub" style="color:var(--danger)">${icon('trash')} Supprimer</button></div>` : ''}
     <div class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" class="${k === tab ? 'active' : ''}" data-tab="${k}">${k === 'exercices' ? exLabel : l}</button>`).join('')}</div>
     <div class="stack">${body}</div>`;
-  app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { location.hash = `#/matiere/${id}?onglet=${b.dataset.tab}`; }));
+  const nav = (params) => { location.hash = `#/matiere/${id}?${new URLSearchParams({ onglet: tab, ...(sous ? { sous } : {}), ...params })}`; };
+  app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => nav({ onglet: b.dataset.tab })));
+  app.querySelectorAll('[data-sous]').forEach((b) => b.addEventListener('click', () => {
+    const p = new URLSearchParams({ onglet: tab });
+    if (b.dataset.sous) p.set('sous', b.dataset.sous);
+    location.hash = `#/matiere/${id}?${p}`;
+  }));
+  app.querySelector('#addSub').addEventListener('click', async () => {
+    const name = await promptDialog(`Nouvelle sous-matière en ${s.short.toLowerCase()}`, '');
+    if (!name) return;
+    try { const nid = await addSubtopic(id, name); toast('Sous-matière créée.'); location.hash = `#/matiere/${id}?onglet=${tab}&sous=${nid}`; } catch (e) { toast(e.message, 'err'); }
+  });
+  app.querySelector('#renSub')?.addEventListener('click', async () => {
+    const name = await promptDialog('Renommer la sous-matière', current.name);
+    if (!name) return;
+    try { await renameSubtopic(current.id, name); render(app, id); } catch (e) { toast(e.message, 'err'); }
+  });
+  app.querySelector('#delSub')?.addEventListener('click', async () => {
+    if (!(await confirmDialog(`Supprimer la sous-matière « ${current.name} » ? Ses cours restent dans la matière, sans sous-matière.`, { ok: 'Supprimer', danger: true }))) return;
+    await deleteSubtopic(current.id);
+    toast('Sous-matière supprimée.');
+    location.hash = `#/matiere/${id}?onglet=${tab}`;
+  });
 }
 
 export function statusTag(c, cst) {

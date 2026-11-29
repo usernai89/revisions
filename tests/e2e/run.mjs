@@ -152,6 +152,40 @@ try {
   ok(await page.locator('.list-item', { hasText: 'J+1' }).count() >= 1, 'Révisions à venir visibles dans le calendrier');
   await shot('10-calendrier');
 
+  // ---- Sous-matières ----
+  await go('#/matiere/semio');
+  await page.click('#addSub');
+  await page.fill('.modal input', 'Pneumologie');
+  await page.click('.modal button.primary');
+  await page.waitForURL(/sous=\d+/);
+  const sousId = page.url().match(/sous=(\d+)/)[1];
+  ok((await page.locator('.subtabs button.active').textContent()).includes('Pneumologie'), 'Sous-matière créée dans la matière');
+  await page.click(`a[href^="#/importer?matiere=semio&sous=${sousId}"]`);
+  await page.setInputFiles('#file', fx('semio-dyspnee.pdf'));
+  await page.waitForSelector('#save', { timeout: 20000 });
+  await page.waitForTimeout(300);
+  ok(await page.locator('#sub').inputValue() === sousId, 'Import : sous-matière présélectionnée');
+  await page.fill('#title', 'Dyspnée (pneumologie)');
+  await page.click('#save');
+  await page.waitForURL(/#\/cours\/\d+/);
+  ok((await page.textContent('.page-head')).includes('Pneumologie'), 'Cours rangé dans la sous-matière');
+  await go(`#/matiere/semio?sous=${sousId}`);
+  const inSub = await page.locator('.card[href^="#/cours/"] b').allTextContents();
+  ok(inSub.length === 1 && inSub[0] === 'Dyspnée (pneumologie)', `Matière filtrée par sous-matière : ${inSub.join(', ')}`);
+  await go('#/matiere/semio');
+  ok(await page.locator('.objective-title', { hasText: 'Pneumologie' }).count() === 1 && await page.locator('.objective-title', { hasText: 'Sans sous-matière' }).count() === 1, 'Cours regroupés par sous-matière');
+  await shot('13-sous-matieres');
+  await go(`#/crocs?sous=${sousId}`);
+  ok(await page.locator('section.card h2').count() === 1, 'CROCS filtrés par sous-matière');
+  await go(`#/flashcards?sous=${sousId}&mode=tout`);
+  ok((await page.textContent('.page-head')).includes('Pneumologie'), 'Flashcards d’une sous-matière');
+  await go('#/matiere/semio?sous=' + sousId);
+  await page.click('#renSub');
+  await page.fill('.modal input', 'Pneumo');
+  await page.click('.modal button.primary');
+  await page.waitForTimeout(400);
+  ok((await page.locator('.subtabs button.active').textContent()).includes('Pneumo'), 'Sous-matière renommée');
+
   // ---- Accueil rempli ----
   await go('#/accueil');
   await shot('11-accueil');

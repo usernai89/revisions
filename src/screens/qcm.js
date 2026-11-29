@@ -4,7 +4,7 @@ import { SUBJECTS, subjectById } from '../core/subjects.js';
 import { itemStats, gradeItem } from '../core/planning.js';
 import { todayStr, longDate } from '../core/dates.js';
 import { icon, esc, pageHeader, queryParams, empty, sourceTag, shuffled, plural } from '../ui.js';
-import { pickItems, scopeLabel } from './session.js';
+import { pickItems, scopeLabel, groupedCourseLinks } from './session.js';
 
 const QCM_SUBJECTS = SUBJECTS.filter((s) => s.mode === 'qcm');
 
@@ -20,7 +20,7 @@ export async function render(app) {
 }
 
 async function renderHome(app) {
-  const [items, courses, quizzes] = await Promise.all([db.items.where('type').equals('qcm').toArray(), db.courses.toArray(), db.quizzes.orderBy('ts').reverse().toArray()]);
+  const [items, courses, quizzes, subtopics] = await Promise.all([db.items.where('type').equals('qcm').toArray(), db.courses.toArray(), db.quizzes.orderBy('ts').reverse().toArray(), db.subtopics.toArray()]);
   const last = quizzes.slice(0, 12).reverse();
   app.innerHTML = `${pageHeader('QCM', { sub: 'Générés à partir de tes cours, avec correction justifiée' })}
     <a class="btn primary block" style="margin-bottom:14px" href="#/qcm?mode=revision">${icon('quiz')} Série du jour (questions à revoir + nouvelles)</a>
@@ -30,7 +30,11 @@ async function renderHome(app) {
       return `<div class="card" style="border-left:5px solid ${s.color}">
         <div class="row between"><b>${esc(s.name)}</b><span class="small muted">${st.total} QCM · ${st.mastered} maîtrisés</span></div>
         ${st.total ? `<div class="row" style="margin-top:10px"><a class="btn sm primary" href="#/qcm?matiere=${s.id}&mode=revision">Série du jour</a><a class="btn sm soft" href="#/qcm?matiere=${s.id}&mode=tout&n=20">20 questions</a>${st.toReview ? `<a class="btn sm warn" href="#/qcm?matiere=${s.id}&mode=arevoir">${st.toReview} à revoir</a>` : ''}</div>
-        ${cs.length ? `<details style="margin-top:6px"><summary class="small">Par cours</summary><ul class="list">${cs.map((c) => `<li><a class="list-item small" href="#/qcm?cours=${c.id}&mode=tout&n=50"><span class="grow">${esc(c.title)}</span><span class="muted">${items.filter((i) => i.courseId === c.id).length}</span>${icon('chevron')}</a></li>`).join('')}</ul></details>` : ''}`
+        ${cs.length ? `<details style="margin-top:6px"><summary class="small">Par sous-matière et par cours</summary><ul class="list">${groupedCourseLinks({
+          courses: cs, subtopics: subtopics.filter((t) => t.subjectId === s.id), esc, icon,
+          count: (cid) => items.filter((i) => i.courseId === cid).length,
+          hrefSous: (tid) => `#/qcm?sous=${tid}&mode=tout&n=20`, hrefCourse: (cid) => `#/qcm?cours=${cid}&mode=tout&n=50`,
+        })}</ul></details>` : ''}`
           : '<p class="small muted">Aucun QCM : importe un cours de cette matière.</p>'}
       </div>`;
     }).join('')}
@@ -46,8 +50,8 @@ async function renderSession(app, q) {
   let pool = await pickItems('qcm', { ...q, mode, limitNew: n });
   if (mode === 'tout') pool = shuffled(pool);
   const series = pool.slice(0, n);
-  const label = scopeLabel(q, courses, subjectById);
-  const back = q.cours ? `#/cours/${q.cours}` : '#/qcm';
+  const label = scopeLabel(q, courses, subjectById, await db.subtopics.toArray());
+  const back = q.cours ? `#/cours/${q.cours}` : q.matiere && q.sous ? `#/matiere/${q.matiere}?sous=${q.sous}` : '#/qcm';
   if (!series.length) {
     app.innerHTML = `${pageHeader('QCM', { back, sub: esc(label) })}${empty(mode === 'revision' ? 'Aucun QCM à faire aujourd’hui ici.' : 'Aucun QCM disponible ici.', `<a class="btn soft" href="#/qcm">Retour aux QCM</a>`)}`;
     return;
@@ -95,7 +99,7 @@ async function renderSession(app, q) {
     const correct = details.filter((d) => d.ok).length;
     const percent = Math.round((correct / details.length) * 100);
     const note20 = Math.round((correct / details.length) * 200) / 10;
-    const subjectId = q.cours ? courses.find((c) => c.id === Number(q.cours))?.subjectId : q.matiere || (new Set(series.map((s) => s.subjectId)).size === 1 ? series[0].subjectId : null);
+    const subjectId = q.cours ? courses.find((c) => c.id === Number(q.cours))?.subjectId : q.matiere || q.sous && series[0]?.subjectId || (new Set(series.map((s) => s.subjectId)).size === 1 ? series[0].subjectId : null);
     const id = await db.quizzes.add({ date: todayStr(), ts: Date.now(), subjectId, courseId: q.cours ? Number(q.cours) : null, label, total: details.length, correct, percent, note20, details });
     app.innerHTML = `${pageHeader('Score final', { back, sub: esc(label) })}
       <div class="card stack" style="text-align:center">

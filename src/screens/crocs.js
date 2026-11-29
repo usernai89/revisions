@@ -1,5 +1,5 @@
 // CROCS (questions-réponses) de sémiologie, construits à partir des objectifs pédagogiques.
-import { db } from '../core/db.js';
+import { db, listSubtopics } from '../core/db.js';
 import { subjectById } from '../core/subjects.js';
 import { itemStats, gradeItem } from '../core/planning.js';
 import { addItems } from '../core/courses.js';
@@ -22,14 +22,19 @@ async function renderList(app, q) {
   const semio = subjectById('semio');
   let courses = await db.courses.where('subjectId').equals('semio').reverse().sortBy('createdAt');
   if (q.cours) courses = courses.filter((c) => c.id === Number(q.cours));
-  const items = (await db.items.where('type').equals('croc').toArray()).filter((i) => i.subjectId === 'semio');
+  const subtopics = await listSubtopics('semio');
+  if (q.sous) courses = courses.filter((c) => c.subtopicId === Number(q.sous));
+  const currentSub = subtopics.find((t) => String(t.id) === q.sous);
+  const shown = new Set(courses.map((c) => c.id));
+  const items = (await db.items.where('type').equals('croc').toArray()).filter((i) => i.subjectId === 'semio' && (!(q.sous || q.cours) || shown.has(i.courseId)));
   const st = itemStats(items.filter((i) => !i.noAnswer));
   const back = q.cours ? `#/cours/${q.cours}` : null;
 
-  app.innerHTML = `${pageHeader(q.cours ? `CROCS · ${courses[0]?.title ?? ''}` : 'CROCS', { back, sub: `${esc(semio.name)} · questions-réponses tirées de tes objectifs` })}
+  app.innerHTML = `${pageHeader(q.cours ? `CROCS · ${courses[0]?.title ?? ''}` : currentSub ? `CROCS · ${currentSub.name}` : 'CROCS', { back, sub: `${esc(semio.name)} · questions-réponses tirées de tes objectifs` })}
+    ${!q.cours && subtopics.length ? `<div class="tabs subtabs"><button class="${q.sous ? '' : 'active'}" data-sous="">Toutes</button>${subtopics.map((t) => `<button class="${String(t.id) === q.sous ? 'active' : ''}" data-sous="${t.id}">${esc(t.name)}</button>`).join('')}</div>` : ''}
     <div class="stats3" style="margin-bottom:12px"><div class="stat"><b>${st.total}</b><span>CROCS</span></div><div class="stat"><b>${st.mastered}</b><span>maîtrisés</span></div><div class="stat"><b>${st.toReview}</b><span>à revoir</span></div></div>
     <div class="row" style="margin-bottom:14px">
-      <a class="btn primary grow" href="#/crocs?mode=revision${q.cours ? `&cours=${q.cours}` : ''}">${icon('croc')} Réviser les CROCS du jour</a>
+      <a class="btn primary grow" href="#/crocs?mode=revision${q.cours ? `&cours=${q.cours}` : q.sous ? `&sous=${q.sous}` : ''}">${icon('croc')} Réviser les CROCS du jour</a>
       <button class="btn soft" id="toggleAll">${icon('eye')} Tout afficher</button>
     </div>
     ${courses.length ? courses.map((c) => {
@@ -49,6 +54,7 @@ async function renderList(app, q) {
       </section>`;
     }).join('') : empty('Aucun cours de sémiologie importé.', `<a class="btn primary" href="#/importer?matiere=semio">${icon('upload')} Importer un cours de sémiologie</a>`)}`;
 
+  app.querySelectorAll('[data-sous]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.sous ? `#/crocs?sous=${b.dataset.sous}` : '#/crocs'; }));
   const byId = new Map(items.map((i) => [i.id, i]));
   app.querySelectorAll('.croc').forEach((el) => {
     const ans = el.querySelector('.answer'); const btn = el.querySelector('.reveal');
@@ -70,8 +76,8 @@ async function renderList(app, q) {
 }
 
 async function renderSession(app, q) {
-  const queue = await pickItems('croc', { ...q, matiere: q.cours ? undefined : 'semio', limitNew: 15 });
-  const back = q.cours ? `#/crocs?cours=${q.cours}` : '#/crocs';
+  const queue = await pickItems('croc', { ...q, matiere: q.cours || q.sous ? undefined : 'semio', limitNew: 15 });
+  const back = q.cours ? `#/crocs?cours=${q.cours}` : q.sous ? `#/crocs?sous=${q.sous}` : '#/crocs';
   const total = queue.length;
   let mastered = 0; let review = 0;
   if (!total) { app.innerHTML = `${pageHeader('CROCS du jour', { back })}${empty('Aucun CROCS à réviser aujourd’hui.', '<a class="btn soft" href="#/crocs">Voir tous les CROCS</a>')}`; return; }

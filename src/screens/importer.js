@@ -1,5 +1,6 @@
 // Importer un cours (PDF, DOCX, PPTX) depuis le téléphone.
 import { SUBJECTS, subjectById } from '../core/subjects.js';
+import { listSubtopics, addSubtopic } from '../core/db.js';
 import { analyzeFile, saveCourse } from '../core/courses.js';
 import { generateAll } from '../analyze/generate.js';
 import { ACCEPTED_FILES } from '../import/index.js';
@@ -9,7 +10,8 @@ let busy = false;
 
 export async function render(app) {
   const preset = queryParams().matiere;
-  app.innerHTML = `${pageHeader('Importer un cours', { back: preset ? `#/matiere/${preset}` : '#/matieres', sub: 'PDF, Word (.docx) ou PowerPoint (.pptx)' })}
+  const presetSous = queryParams().sous;
+  app.innerHTML = `${pageHeader('Importer un cours', { back: preset ? `#/matiere/${preset}${presetSous ? `?sous=${presetSous}` : ''}` : '#/matieres', sub: 'PDF, Word (.docx) ou PowerPoint (.pptx)' })}
     <label class="dropzone" id="dz">${icon('upload')}<span>Choisir un fichier sur le téléphone</span>
       <span class="small" style="font-weight:600">Le fichier est lu et analysé directement sur ton téléphone.</span>
       <input type="file" id="file" accept="${ACCEPTED_FILES}"></label>
@@ -42,11 +44,11 @@ export async function render(app) {
       return;
     }
     busy = false;
-    showReview(out, analysis, preset);
+    showReview(out, analysis, preset, presetSous);
   });
 }
 
-function showReview(out, a, preset) {
+function showReview(out, a, preset, presetSous) {
   const det = a.subject;
   const detected = det.id ? subjectById(det.id) : null;
   const initial = preset || (det.confidence !== 'aucune' ? det.id : '');
@@ -69,6 +71,8 @@ function showReview(out, a, preset) {
     ${a.readable.ok ? detMsg : ''}
     <label class="field"><span>Matière</span><select id="subject"><option value="">— Choisir la matière —</option>
       ${SUBJECTS.map((s) => `<option value="${s.id}" ${s.id === initial ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+    <label class="field" id="subWrap"><span>Sous-matière</span><select id="sub"></select></label>
+    <label class="field hidden" id="newWrap"><span>Nom de la nouvelle sous-matière</span><input type="text" id="newSub" maxlength="80" placeholder="Ex. : Cardiologie"></label>
     <div id="preview"></div>
     <div class="row">
       <button class="btn primary grow" id="save">${icon('check')} ${a.readable.ok ? 'Enregistrer le cours' : 'Conserver uniquement le document'}</button>
@@ -89,15 +93,34 @@ function showReview(out, a, preset) {
       ${g.report.warnings.map((w) => `<div class="notice">${icon('alert')}<span>${esc(w)}</span></div>`).join('')}
     </div>`;
   };
-  sel.addEventListener('change', preview);
+  const subSel = out.querySelector('#sub');
+  const fillSub = async () => {
+    const list = sel.value ? await listSubtopics(sel.value) : [];
+    out.querySelector('#subWrap').classList.toggle('hidden', !sel.value);
+    subSel.innerHTML = `<option value="">Aucune (directement dans la matière)</option>${list.map((t) => `<option value="${t.id}" ${String(t.id) === presetSous && sel.value === preset ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}<option value="__new">＋ Nouvelle sous-matière…</option>`;
+    out.querySelector('#newWrap').classList.add('hidden');
+  };
+  subSel.addEventListener('change', () => {
+    const isNew = subSel.value === '__new';
+    out.querySelector('#newWrap').classList.toggle('hidden', !isNew);
+    if (isNew) out.querySelector('#newSub').focus();
+  });
+  sel.addEventListener('change', () => { preview(); fillSub(); });
   preview();
+  fillSub();
 
   out.querySelector('#cancel').addEventListener('click', () => { out.innerHTML = ''; });
   out.querySelector('#save').addEventListener('click', async (e) => {
     if (!sel.value) { toast('Choisis d’abord la matière du cours.', 'err'); sel.focus(); return; }
     e.target.disabled = true;
     try {
-      const { courseId } = await saveCourse(a, { title: out.querySelector('#title').value, subjectId: sel.value });
+      let subtopicId = subSel.value ? Number(subSel.value) : null;
+      if (subSel.value === '__new') {
+        const name = out.querySelector('#newSub').value.trim();
+        if (!name) { toast('Écris le nom de la nouvelle sous-matière.', 'err'); e.target.disabled = false; return; }
+        subtopicId = await addSubtopic(sel.value, name);
+      }
+      const { courseId } = await saveCourse(a, { title: out.querySelector('#title').value, subjectId: sel.value, subtopicId });
       toast('Cours enregistré.');
       location.hash = `#/cours/${courseId}`;
     } catch (err) {

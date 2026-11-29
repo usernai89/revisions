@@ -4,6 +4,7 @@
 | Fonction | État |
 |---|---|
 | 5 matières avec page dédiée (cours, objectifs, flashcards, exercices, résultats, historique, notions maîtrisées / à revoir) | ✅ |
+| Sous-matières personnelles dans chaque matière (créer, renommer, supprimer) ; cours rangés par sous-matière ; flashcards, QCM et CROCS par sous-matière | ✅ |
 | Emploi du temps (lundi → dimanche), matière du jour, prochaines séances, séance 20h30 – 00h00 | ✅ |
 | Import **PDF, DOCX, PPTX** depuis le téléphone ; document original conservé (ouvrable / téléchargeable) | ✅ |
 | Lecture réelle du contenu ; repérage du titre, de la matière (ou demande si incertaine), des objectifs, des notions | ✅ |

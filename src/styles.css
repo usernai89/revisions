@@ -187,6 +187,8 @@ textarea { min-height: 90px; resize: vertical; }
   padding: 8px 14px; border-radius: 999px; cursor: pointer;
 }
 .tabs button.active { background: var(--primary); color: var(--primary-ink); }
+.subtabs button { background: transparent; border: 1.5px solid var(--line); color: var(--ink); font-weight: 700; }
+.subtabs button.active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
 
 /* progression */
 .bar { height: 8px; background: var(--track); border-radius: 99px; overflow: hidden; }

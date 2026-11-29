@@ -1,7 +1,7 @@
 // Sauvegarde complète (cours, documents originaux, exercices, résultats, objectifs) dans un fichier .json.
 import { db } from './db.js';
 
-const TABLES = ['courses', 'items', 'attempts', 'quizzes', 'revisions', 'goals', 'notiflog'];
+const TABLES = ['subtopics', 'courses', 'items', 'attempts', 'quizzes', 'revisions', 'goals', 'notiflog'];
 export const BACKUP_FORMAT = 'medstudy-sauvegarde';
 
 const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
