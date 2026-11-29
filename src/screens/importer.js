@@ -56,8 +56,9 @@ function showReview(out, a, preset, presetSous) {
   const n = a.segments.length;
 
   let detMsg = '';
-  if (det.confidence === 'sure') detMsg = `<div class="notice ok">${icon('check')}<span>Matière reconnue : <b>${esc(detected.name)}</b>.</span></div>`;
-  else if (det.confidence === 'incertaine') detMsg = `<div class="notice">${icon('alert')}<span>Matière incertaine. Matière probable : <b>${esc(detected.name)}</b>. Vérifie ou choisis la bonne matière.</span></div>`;
+  const subTxt = det.subtopic ? ` · sous-matière probable : <b>${esc(det.subtopic)}</b>` : '';
+  if (det.confidence === 'sure') detMsg = `<div class="notice ok">${icon('check')}<span>Matière reconnue : <b>${esc(detected.name)}</b>${subTxt}.</span></div>`;
+  else if (det.confidence === 'incertaine') detMsg = `<div class="notice">${icon('alert')}<span>Matière incertaine. Matière probable : <b>${esc(detected.name)}</b>${subTxt}. Vérifie ou choisis la bonne matière.</span></div>`;
   else detMsg = `<div class="notice">${icon('alert')}<span>La matière n’a pas pu être identifiée : choisis-la ci-dessous.</span></div>`;
   if (preset && det.confidence === 'sure' && det.id !== preset) {
     detMsg += `<div class="notice">${icon('alert')}<span>Tu importes dans <b>${esc(subjectById(preset).short)}</b>, mais ce cours ressemble à de la <b>${esc(detected.short)}</b>. Vérifie la matière.</span></div>`;
@@ -97,7 +98,10 @@ function showReview(out, a, preset, presetSous) {
   const fillSub = async () => {
     const list = sel.value ? await listSubtopics(sel.value) : [];
     out.querySelector('#subWrap').classList.toggle('hidden', !sel.value);
-    subSel.innerHTML = `<option value="">Aucune (directement dans la matière)</option>${list.map((t) => `<option value="${t.id}" ${String(t.id) === presetSous && sel.value === preset ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}<option value="__new">＋ Nouvelle sous-matière…</option>`;
+    // Présélection : la sous-matière d'où vient l'import, sinon celle reconnue dans le cours.
+    const wanted = sel.value === preset && presetSous ? list.find((t) => String(t.id) === presetSous)
+      : sel.value === det.id && det.subtopic ? list.find((t) => t.name === det.subtopic) : null;
+    subSel.innerHTML = `<option value="">Aucune (directement dans la matière)</option>${list.map((t) => `<option value="${t.id}" ${t === wanted ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}<option value="__new">＋ Nouvelle sous-matière…</option>`;
     out.querySelector('#newWrap').classList.add('hidden');
   };
   subSel.addEventListener('change', () => {

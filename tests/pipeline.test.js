@@ -67,7 +67,8 @@ describe('Word de pharmacologie', async () => {
   const { segments } = await extractDocx(await buf('pharmaco-cinetique.docx'));
   const res = generateAll(segments, 'qcm', 'Pharmacocinétique : les grandes étapes');
   it('analyse', () => {
-    expect(detectSubject(segments).id).toBe('pharma');
+    expect(detectSubject(segments).id).toBe('pharmabota');
+    expect(detectSubject(segments).subtopic).toBe('Pharmacologie');
     expect(res.objectives).toHaveLength(3);
     expect(res.items.find((i) => i.front === 'Définissez : La biodisponibilité').back).toContain('fraction de la dose');
     expect(res.items.find((i) => i.front === 'Citez : Les étapes de la pharmacocinétique').back.split('\n')).toHaveLength(4);
@@ -92,6 +93,7 @@ describe('PowerPoint de parasitologie', async () => {
     expect(segments[0].loc).toBe('Diapositive 1');
     expect(detectTitle(segments, 'x.pptx').title).toBe('Le paludisme');
     expect(detectSubject(segments, 'Le paludisme').id).toBe('parasito');
+    expect(detectSubject(segments, 'Le paludisme').subtopic).toBe('Parasitologie');
     expect(res.objectives.map((o) => o.text)).toEqual(['Décrire le cycle du Plasmodium', 'Citer les espèces de Plasmodium']);
     const especes = res.items.find((i) => i.front === 'Citez : Les espèces de Plasmodium');
     expect(especes.source.loc).toBe('Diapositive 4');

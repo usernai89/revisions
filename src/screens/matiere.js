@@ -1,6 +1,6 @@
 // Page d'une matière : cours, objectifs, flashcards, exercices, résultats, historique, notions.
 import { db, listSubtopics, addSubtopic, renameSubtopic, deleteSubtopic } from '../core/db.js';
-import { subjectById } from '../core/subjects.js';
+import { subjectById, daysLabel } from '../core/subjects.js';
 import { itemStats, revisionsOverview } from '../core/planning.js';
 import { isMastered, needsReview, statusLabel } from '../core/srs.js';
 import { longDate, todayStr, DAY_NAMES } from '../core/dates.js';
@@ -53,7 +53,7 @@ export async function render(app, id) {
       const groups = [...subtopics.map((t) => [t.name, courses.filter((c) => c.subtopicId === t.id)]), ['Sans sous-matière', courses.filter((c) => !c.subtopicId || !subName(c.subtopicId))]];
       body = groups.filter(([, list]) => list.length).map(([name, list]) => `<div class="objective-title">${esc(name)} · ${list.length}</div>${list.map(card).join('')}`).join('');
     }
-    body += `<a class="btn primary block" style="margin-top:12px" href="#/importer?matiere=${id}${sousParam}">${icon('upload')} Importer un cours${current ? ` dans « ${esc(current.name)} »` : ` de ${esc(s.short.toLowerCase())}`}</a>`;
+    body += `<a class="btn primary block" style="margin-top:12px" href="#/importer?matiere=${id}${sousParam}">${icon('upload')} Importer un cours${current ? ` dans « ${esc(current.name)} »` : ` dans cette matière`}</a>`;
   } else if (tab === 'objectifs') {
     const withObj = courses.filter((c) => c.objectives?.length);
     body = withObj.length ? withObj.map((c) => `<div class="card"><b>${esc(c.title)}</b><ol class="small" style="padding-left:20px;margin:8px 0 0">
@@ -98,11 +98,11 @@ export async function render(app, id) {
 
   const chip = (val, label, n) => `<button class="${val === sous ? 'active' : ''}" data-sous="${val}">${esc(label)}${n !== undefined ? ` · ${n}` : ''}</button>`;
   const noneCount = allCourses.filter((c) => !c.subtopicId).length;
-  app.innerHTML = `${pageHeader(s.name, { back: '#/matieres', sub: `${DAY_NAMES[s.day]} · ${current ? `${esc(current.name)} · ` : ''}${plural(courses.length, 'cours', 'cours')} · ${st.percent} % maîtrisé` })}
+  app.innerHTML = `${pageHeader(s.name, { back: '#/matieres', sub: `${daysLabel(id)} · ${current ? `${esc(current.name)} · ` : ''}${plural(courses.length, 'cours', 'cours')} · ${st.percent} % maîtrisé` })}
     <div class="sec-head" style="margin-bottom:6px"><h3>Sous-matières</h3><button class="btn sm ghost" id="addSub">${icon('plus')} Ajouter</button></div>
     <div class="tabs subtabs">${chip('', 'Toutes', allCourses.length)}${subtopics.map((t) => chip(String(t.id), t.name, allCourses.filter((c) => c.subtopicId === t.id).length)).join('')}${subtopics.length && noneCount ? chip('aucune', 'Sans sous-matière', noneCount) : ''}</div>
     ${!subtopics.length ? '<p class="small muted" style="margin:-6px 0 12px">Crée des sous-matières pour ranger tes cours (ex. : cardiologie, pneumologie…).</p>' : ''}
-    ${current ? `<div class="row" style="margin:-4px 0 12px"><button class="btn sm soft" id="renSub">${icon('edit')} Renommer</button><button class="btn sm ghost" id="delSub" style="color:var(--danger)">${icon('trash')} Supprimer</button></div>` : ''}
+    ${current && !current.builtin ? `<div class="row" style="margin:-4px 0 12px"><button class="btn sm soft" id="renSub">${icon('edit')} Renommer</button><button class="btn sm ghost" id="delSub" style="color:var(--danger)">${icon('trash')} Supprimer</button></div>` : ''}
     <div class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" class="${k === tab ? 'active' : ''}" data-tab="${k}">${k === 'exercices' ? exLabel : l}</button>`).join('')}</div>
     <div class="stack">${body}</div>`;
   const nav = (params) => { location.hash = `#/matiere/${id}?${new URLSearchParams({ onglet: tab, ...(sous ? { sous } : {}), ...params })}`; };
@@ -113,7 +113,7 @@ export async function render(app, id) {
     location.hash = `#/matiere/${id}?${p}`;
   }));
   app.querySelector('#addSub').addEventListener('click', async () => {
-    const name = await promptDialog(`Nouvelle sous-matière en ${s.short.toLowerCase()}`, '');
+    const name = await promptDialog(`Nouvelle sous-matière (${s.short})`, '');
     if (!name) return;
     try { const nid = await addSubtopic(id, name); toast('Sous-matière créée.'); location.hash = `#/matiere/${id}?onglet=${tab}&sous=${nid}`; } catch (e) { toast(e.message, 'err'); }
   });

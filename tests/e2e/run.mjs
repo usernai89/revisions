@@ -36,19 +36,24 @@ try {
 
   await go('#/matieres');
   const tiles = await page.locator('.subject-tile b').allTextContents();
-  ok(tiles.length === 5 && tiles.includes('Parasitologie–mycologie') && tiles.includes('Sémiologie médicale et chirurgicale'), `5 matières : ${tiles.join(' | ')}`);
+  ok(tiles.length === 4 && tiles.join('|') === 'Sémiologie médicale et chirurgicale|Pharmacologie–Botanique|Hémato–Immuno–Biochimie|Parasitologie–Mycologie', `4 matières : ${tiles.join(' | ')}`);
+  const subTags = await page.locator('.subject-tile .tag').allTextContents();
+  ok(['Pharmacologie', 'Botanique', 'Hématologie', 'Immunologie', 'Biochimie', 'Parasitologie', 'Mycologie'].every((n) => subTags.includes(n)), `Sous-matières du programme : ${subTags.join(', ')}`);
 
   await go('#/calendrier');
   const edt = await page.locator('section').last().textContent();
-  ok(/Lundi\s*Sémiologie/.test(edt) && /Vendredi\s*Parasitologie–mycologie/.test(edt) && /Samedi\s*Révisions : lundi → mercredi/.test(edt) && /Dimanche\s*Révisions : jeudi → vendredi \+ bilan/.test(edt), 'Emploi du temps hebdomadaire conforme');
+  ok(/Lundi\s*Sémiologie/.test(edt) && /Mardi\s*Pharmacologie \(Pharmacologie–Botanique\)/.test(edt) && /Mercredi\s*Botanique/.test(edt) && /Jeudi\s*Hémato–Immuno–Biochimie/.test(edt) && /Vendredi\s*Parasitologie–Mycologie/.test(edt) && /Samedi\s*Révisions : lundi → mercredi/.test(edt) && /Dimanche\s*Révisions : jeudi → vendredi \+ bilan/.test(edt), 'Emploi du temps hebdomadaire conforme');
 
   // ---- Import des trois formats ----
-  for (const [file, subject, kind] of [['semio-dyspnee.pdf', 'semio', 'PDF'], ['pharmaco-cinetique.docx', 'pharma', 'DOCX'], ['parasito-paludisme.pptx', 'parasito', 'PPTX']]) {
+  for (const [file, subject, kind, subName] of [['semio-dyspnee.pdf', 'semio', 'PDF', ''], ['pharmaco-cinetique.docx', 'pharmabota', 'DOCX', 'Pharmacologie'], ['parasito-paludisme.pptx', 'parasito', 'PPTX', 'Parasitologie']]) {
     await go('#/importer');
     await page.setInputFiles('#file', fx(file));
     await page.waitForSelector('#save', { timeout: 20000 });
     const sel = await page.locator('#subject').inputValue();
     ok(sel === subject, `Import ${kind} : matière détectée = ${sel}`);
+    await page.waitForTimeout(300);
+    const subSel = await page.locator('#sub option:checked').textContent();
+    ok(subName ? subSel === subName : subSel.startsWith('Aucune'), `Import ${kind} : sous-matière proposée = ${subSel}`);
     if (kind === 'PDF') await shot('02-import-analyse');
     await page.click('#save');
     await page.waitForURL(/#\/cours\/\d+/, { timeout: 10000 });
@@ -97,23 +102,23 @@ try {
   ok((await page.textContent('main')).includes('uniquement avec les CROCS'), 'Pas de QCM en sémiologie');
 
   // ---- Flashcards ----
-  await go('#/flashcards?matiere=pharma&mode=tout');
+  await go('#/flashcards?matiere=pharmabota&mode=tout');
   await page.click('#flip');
   await page.waitForTimeout(500);
   ok(await page.locator('.flash.flipped').count() === 1, 'Flashcard retournée');
   await shot('06-flashcard-verso');
   await page.click('[data-g="0"]');
   await page.click('#flip'); await page.waitForTimeout(450); await page.click('[data-g="2"]');
-  await go('#/flashcards?creer=1&matiere=bota');
-  await page.fill('#front', 'Question personnelle de botanique');
+  await go('#/flashcards?creer=1&matiere=hib');
+  await page.fill('#front', 'Question personnelle d’hématologie');
   await page.fill('#back', 'Réponse personnelle');
   await page.click('form button.primary');
   await page.waitForTimeout(300);
-  await go('#/flashcards?matiere=bota&mode=tout');
+  await go('#/flashcards?matiere=hib&mode=tout');
   ok((await page.textContent('.face.front')).includes('Question personnelle'), 'Flashcard manuelle créée et révisable');
 
   // ---- QCM ----
-  await go('#/qcm?matiere=pharma&mode=tout&n=5');
+  await go('#/qcm?matiere=pharmabota&mode=tout&n=5');
   for (let i = 0; i < 5; i++) {
     await page.locator('.opt').first().click();
     await page.click('#validate');
@@ -215,7 +220,7 @@ try {
   ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'Service worker actif');
   await context.setOffline(true);
   await page.reload(); await page.waitForTimeout(800);
-  await go('#/matiere/pharma');
+  await go('#/matiere/pharmabota');
   ok((await page.textContent('main')).includes('Pharmacocinétique'), 'Fonctionne hors ligne (cours visibles sans réseau)');
   await go('#/importer');
   await page.setInputFiles('#file', fx('parasito-paludisme.pptx'));

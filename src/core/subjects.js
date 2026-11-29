@@ -1,41 +1,50 @@
-// Les cinq matières de Licence 3 – Semestre 5 et l'emploi du temps hebdomadaire.
-import { dayOfWeek, addDays, todayStr } from './dates.js';
+// Les matières de Licence 3 – Semestre 5, leurs sous-matières et l'emploi du temps hebdomadaire.
+import { dayOfWeek, addDays, todayStr, DAY_NAMES } from './dates.js';
+
+// Mots-clés (sans accents) servant à reconnaître la matière ET la sous-matière d'un cours importé.
+const K = {
+  semio: ['semiologie', 'signe', 'symptome', 'examen clinique', 'interrogatoire', 'inspection', 'palpation', 'percussion',
+    'auscultation', 'syndrome', 'douleur', 'dyspnee', 'toux', 'souffle', 'abdomen', 'clinique', 'chirurgical', 'patient',
+    'malade', 'fievre', 'oedeme', 'ictere', 'hemorragie', 'thorax', 'pouls'],
+  pharmacologie: ['pharmacologie', 'medicament', 'pharmacocinetique', 'pharmacodynamie', 'posologie', 'absorption', 'biodisponibilite',
+    'demi-vie', 'elimination', 'recepteur', 'agoniste', 'antagoniste', 'effet indesirable', 'interaction', 'dose', 'principe actif',
+    'contre-indication', 'prescription', 'clairance', 'voie d administration'],
+  botanique: ['botanique', 'plante', 'vegetal', 'feuille', 'fleur', 'racine', 'tige', 'graine', 'fruit', 'famille', 'genre', 'espece',
+    'angiosperme', 'gymnosperme', 'chlorophylle', 'photosynthese', 'drogue vegetale', 'etamine', 'pistil', 'monocotyledone',
+    'dicotyledone', 'pollen', 'inflorescence', 'corolle', 'calice'],
+  hematologie: ['hematologie', 'hematie', 'globule rouge', 'globule blanc', 'hemoglobine', 'anemie', 'leucocyte', 'plaquette',
+    'hemostase', 'coagulation', 'moelle osseuse', 'hemogramme', 'polynucleaire', 'erythrocyte', 'thrombocyte', 'groupe sanguin',
+    'hematopoiese', 'reticulocyte', 'fibrinogene', 'leucemie'],
+  immunologie: ['immunite', 'immunologie', 'anticorps', 'antigene', 'lymphocyte', 'immunoglobuline', 'cytokine', 'complement',
+    'macrophage', 'phagocytose', 'cmh', 'hla', 'vaccin', 'tolerance', 'hypersensibilite', 'immunitaire', 'thymus', 'interleukine',
+    'cellule dendritique'],
+  biochimie: ['biochimie', 'enzyme', 'proteine', 'glucide', 'lipide', 'acide amine', 'glycolyse', 'cycle de krebs', 'atp', 'glucose',
+    'cholesterol', 'vitamine', 'coenzyme', 'substrat', 'metabolisme', 'acide gras', 'nucleotide', 'oxydation', 'glycogene', 'uree'],
+  parasitologie: ['parasite', 'parasitologie', 'hote', 'plasmodium', 'paludisme', 'helminthe', 'nematode', 'cestode', 'trematode',
+    'protozoaire', 'amibe', 'vecteur', 'oeuf', 'larve', 'kyste', 'schistosome', 'anophele', 'leishmania', 'trypanosome', 'filaire'],
+  mycologie: ['mycologie', 'champignon', 'levure', 'moisissure', 'candida', 'aspergillus', 'dermatophyte', 'mycose', 'cryptococcus',
+    'spore', 'hyphe', 'filament', 'thalle', 'fongique', 'antifongique', 'teigne', 'candidose'],
+};
 
 export const SUBJECTS = [
   {
     id: 'semio', name: 'Sémiologie médicale et chirurgicale', short: 'Sémiologie',
-    color: '#b5527f', soft: '#f6e3ec', day: 1, mode: 'crocs',
-    keywords: ['semiologie', 'signe', 'symptome', 'examen clinique', 'interrogatoire', 'inspection', 'palpation',
-      'percussion', 'auscultation', 'syndrome', 'douleur', 'dyspnee', 'toux', 'souffle', 'abdomen', 'clinique',
-      'chirurgical', 'patient', 'malade', 'fievre', 'oedeme', 'ictere', 'hemorragie', 'thorax', 'pouls'],
+    color: '#b5527f', soft: '#f6e3ec', mode: 'crocs', subtopics: [], keywords: K.semio,
   },
   {
-    id: 'pharma', name: 'Pharmacologie', short: 'Pharmacologie',
-    color: '#7a5bc7', soft: '#ece6f8', day: 2, mode: 'qcm',
-    keywords: ['pharmacologie', 'medicament', 'pharmacocinetique', 'pharmacodynamie', 'posologie', 'absorption',
-      'biodisponibilite', 'demi-vie', 'metabolisme', 'elimination', 'recepteur', 'agoniste', 'antagoniste',
-      'effet indesirable', 'interaction', 'dose', 'principe actif', 'molecule', 'contre-indication', 'prescription', 'clairance'],
+    id: 'pharmabota', name: 'Pharmacologie–Botanique', short: 'Pharmaco–Botanique',
+    color: '#7a5bc7', soft: '#ece6f8', mode: 'qcm',
+    subtopics: [{ name: 'Pharmacologie', keywords: K.pharmacologie }, { name: 'Botanique', keywords: K.botanique }],
   },
   {
-    id: 'bota', name: 'Botanique', short: 'Botanique',
-    color: '#3f9a78', soft: '#e1f2eb', day: 3, mode: 'qcm',
-    keywords: ['botanique', 'plante', 'vegetal', 'feuille', 'fleur', 'racine', 'tige', 'graine', 'fruit', 'famille',
-      'genre', 'espece', 'angiosperme', 'gymnosperme', 'chlorophylle', 'photosynthese', 'drogue vegetale',
-      'etamine', 'pistil', 'ovaire', 'monocotyledone', 'dicotyledone', 'pollen', 'thalle'],
+    id: 'hib', name: 'Hémato–Immuno–Biochimie', short: 'Hémato–Immuno–Biochimie',
+    color: '#d07a3c', soft: '#fbebdf', mode: 'qcm',
+    subtopics: [{ name: 'Hématologie', keywords: K.hematologie }, { name: 'Immunologie', keywords: K.immunologie }, { name: 'Biochimie', keywords: K.biochimie }],
   },
   {
-    id: 'immuno', name: 'Immunobiologie', short: 'Immunobiologie',
-    color: '#d07a3c', soft: '#fbebdf', day: 4, mode: 'qcm',
-    keywords: ['immunite', 'immunologie', 'immunobiologie', 'anticorps', 'antigene', 'lymphocyte', 'immunoglobuline',
-      'cytokine', 'complement', 'macrophage', 'phagocytose', 'cmh', 'hla', 'inflammation', 'vaccin', 'tolerance',
-      'hypersensibilite', 'immunitaire', 'thymus', 'interleukine', 'cellule dendritique'],
-  },
-  {
-    id: 'parasito', name: 'Parasitologie–mycologie', short: 'Parasito-mycologie',
-    color: '#3d7fb8', soft: '#e0ecf7', day: 5, mode: 'qcm',
-    keywords: ['parasite', 'parasitologie', 'mycologie', 'champignon', 'hote', 'cycle', 'plasmodium', 'paludisme',
-      'helminthe', 'nematode', 'cestode', 'trematode', 'protozoaire', 'amibe', 'candida', 'levure', 'moisissure',
-      'aspergillus', 'dermatophyte', 'vecteur', 'oeuf', 'larve', 'kyste', 'mycose', 'schistosome', 'anophele'],
+    id: 'parasito', name: 'Parasitologie–Mycologie', short: 'Parasito–Mycologie',
+    color: '#3d7fb8', soft: '#e0ecf7', mode: 'qcm',
+    subtopics: [{ name: 'Parasitologie', keywords: K.parasitologie }, { name: 'Mycologie', keywords: K.mycologie }],
   },
 ];
 
@@ -44,18 +53,32 @@ export const subjectById = (id) => SUBJECTS.find((s) => s.id === id);
 /** Séance de travail personnel. */
 export const SESSION = { start: '20:30', end: '00:00', label: '20h30 – 00h00' };
 
+/** Emploi du temps : jour (0 = dimanche) → matière (et sous-matière travaillée ce jour-là). */
+export const WEEK = {
+  1: { subject: 'semio', label: 'Sémiologie médicale et chirurgicale' },
+  2: { subject: 'pharmabota', sous: 'Pharmacologie', label: 'Pharmacologie' },
+  3: { subject: 'pharmabota', sous: 'Botanique', label: 'Botanique' },
+  4: { subject: 'hib', label: 'Hémato–Immuno–Biochimie' },
+  5: { subject: 'parasito', label: 'Parasitologie–Mycologie' },
+};
 // Samedi : révisions du lundi au mercredi. Dimanche : jeudi et vendredi + bilan.
 export const WEEKEND = {
-  6: { subjects: ['semio', 'pharma', 'bota'], label: 'Révisions : sémiologie, pharmacologie, botanique' },
-  0: { subjects: ['immuno', 'parasito'], label: 'Révisions : immunobiologie, parasitologie–mycologie et bilan hebdomadaire', bilan: true },
+  6: { subjects: ['semio', 'pharmabota'], label: 'Révisions : sémiologie, pharmacologie et botanique' },
+  0: { subjects: ['hib', 'parasito'], label: 'Révisions : hémato–immuno–biochimie, parasitologie–mycologie et bilan hebdomadaire', bilan: true },
 };
 
-/** Programme d'une date : { kind: 'etude'|'revision', subjects:[ids], label, bilan } */
+/** Jours d'étude d'une matière : « Mardi et mercredi ». */
+export function daysLabel(subjectId) {
+  const days = Object.entries(WEEK).filter(([, w]) => w.subject === subjectId).map(([d]) => DAY_NAMES[d]);
+  return days.length > 1 ? `${days.slice(0, -1).join(', ')} et ${days.at(-1).toLowerCase()}` : days[0] ?? '';
+}
+
+/** Programme d'une date : { kind: 'etude'|'revision', subjects:[ids], sous, label, bilan } */
 export function dayPlan(dateStr) {
   const dow = dayOfWeek(dateStr);
-  if (WEEKEND[dow]) return { date: dateStr, kind: 'revision', ...WEEKEND[dow], bilan: !!WEEKEND[dow].bilan };
-  const s = SUBJECTS.find((x) => x.day === dow);
-  return { date: dateStr, kind: 'etude', subjects: [s.id], label: s.name, bilan: false };
+  if (WEEKEND[dow]) return { date: dateStr, kind: 'revision', sous: null, ...WEEKEND[dow], bilan: !!WEEKEND[dow].bilan };
+  const w = WEEK[dow];
+  return { date: dateStr, kind: 'etude', subjects: [w.subject], sous: w.sous ?? null, label: w.label, bilan: false };
 }
 
 /** Les n prochaines séances (à partir de demain par défaut). */

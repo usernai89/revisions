@@ -107,7 +107,7 @@ export async function render(app, id) {
   app.querySelector('#sub').addEventListener('change', async (e) => {
     let value = e.target.value ? Number(e.target.value) : null;
     if (e.target.value === '__new') {
-      const name = await promptDialog(`Nouvelle sous-matière en ${s.short.toLowerCase()}`);
+      const name = await promptDialog(`Nouvelle sous-matière (${s.short})`);
       if (!name) { e.target.value = c.subtopicId ?? ''; return; }
       value = await addSubtopic(s.id, name);
     }
