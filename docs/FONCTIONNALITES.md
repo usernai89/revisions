@@ -1,0 +1,38 @@
+# Fonctionnalités : ce qui est terminé, ce qui demande une configuration
+
+## Terminé et testé
+| Fonction | État |
+|---|---|
+| 5 matières avec page dédiée (cours, objectifs, flashcards, exercices, résultats, historique, notions maîtrisées / à revoir) | ✅ |
+| Emploi du temps (lundi → dimanche), matière du jour, prochaines séances, séance 20h30 – 00h00 | ✅ |
+| Import **PDF, DOCX, PPTX** depuis le téléphone ; document original conservé (ouvrable / téléchargeable) | ✅ |
+| Lecture réelle du contenu ; repérage du titre, de la matière (ou demande si incertaine), des objectifs, des notions | ✅ |
+| Flashcards, QCM, CROCS **construits uniquement à partir du cours**, réponses = citations exactes avec page / diapositive / partie | ✅ |
+| Objectif non traité dans le cours → signalé, aucune réponse inventée ; fichier illisible → échec signalé, aucun exercice | ✅ |
+| Sémiologie : CROCS seulement (questions par objectif, réponse masquable, maîtrisée / à revoir) ; pas de QCM | ✅ |
+| QCM (4 autres matières) : une ou plusieurs bonnes réponses, correction, justification, score sur 20, historique, refaire | ✅ |
+| Flashcards recto/verso, retournement, « je savais / difficile / je ne savais pas », par matière et par cours, création manuelle | ✅ |
+| Répétition espacée : les cartes, QCM et CROCS ratés reviennent ; un cours n’est jamais « maîtrisé » à l’import | ✅ |
+| Révisions programmées des cours (J+1, J+3, J+7, J+14, J+30), passées / du jour / en retard / à venir | ✅ |
+| Objectifs quotidiens cochables, réalisés / non réalisés / %, bilan du jour et de la semaine, report des tâches de la veille | ✅ |
+| Cloche de notifications dans l’appli (matière du jour, séance suivante, cours à réviser, retards, objectifs) | ✅ |
+| Notifications Android (après autorisation) aux heures choisies | ✅ (voir limites) |
+| Installation PWA (manifest, service worker, icône), fonctionnement hors ligne, stockage persistant | ✅ |
+| Sauvegarde / restauration complète (documents compris) | ✅ |
+
+Tests effectués : tests automatiques sur un PDF, un Word et un PowerPoint de cours (fidélité au texte vérifiée),
+et parcours complet dans Chromium au format du Galaxy A52 (import des 3 formats, rechargement, flashcards, QCM, CROCS,
+objectifs, révisions, notification, mode hors ligne). Le test sur ton propre téléphone reste à faire avec le guide.
+
+## Limites honnêtes
+1. **Notifications appli fermée** : une application web sans serveur ne peut pas réveiller le téléphone à une minute précise.
+   MedStudy envoie les rappels à l’heure exacte quand elle est ouverte ou récemment utilisée ; appli fermée, Chrome la réveille
+   périodiquement (synchronisation en arrière-plan, fréquence décidée par Chrome) et les rappels en attente partent alors, parfois en retard.
+   Des rappels à la minute près appli fermée demanderaient un serveur d’envoi (« push »), qui n’est pas installé.
+2. **Génération sans IA** : elle repose sur la structure du cours (définitions « X est… », « Terme : … », listes à puces, titres, objectifs).
+   Un cours rédigé en longs paragraphes donnera moins de questions. C’est voulu : mieux vaut moins de questions que des questions inventées.
+3. **IA facultative** (Réglages) : nécessite Internet et **ta propre clé Claude (Anthropic)**, facturée par Anthropic. Chaque question doit citer
+   le cours mot pour mot, sinon elle est rejetée automatiquement. Non testée avec une vraie clé (aucune clé disponible ici).
+4. **Documents scannés** (images) : pas de reconnaissance de caractères ; l’import est signalé comme illisible.
+5. **Anciens formats .doc / .ppt** : non lus ; il faut les enregistrer en .docx / .pptx.
+6. Les données sont sur le téléphone uniquement : pense aux sauvegardes.

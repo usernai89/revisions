@@ -1,64 +1,60 @@
-// =============================================================
-// import/docx.js — Extraction du texte d'un fichier Word (.docx)
-// =============================================================
-// On utilise mammoth.js, qui transforme le .docx en HTML simple
-// (titres, paragraphes, listes, tableaux). On repasse ensuite ce HTML
-// en texte, en gardant les listes sous forme de puces "- ",
-// pour que le générateur de questions puisse les reconnaître.
+// Extraction d'un Word (.docx) avec mammoth : titres, paragraphes, listes, tableaux.
+// Le document est découpé en parties, une par titre (pour citer « Partie … »).
+import { cleanLines } from '../analyze/text.js';
 
-import { cleanText } from '../text.js';
-
-/** Lit un fichier .docx et renvoie son texte nettoyé. */
-export async function extractDocxText(file) {
-  // mammoth est chargé seulement quand on importe un Word.
+export async function extractDocx(data) {
   const mammoth = (await import('mammoth')).default;
-  const { value: html } = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
-  return cleanText(htmlToText(html));
+  let html;
+  try {
+    ({ value: html } = await mammoth.convertToHtml({ arrayBuffer: data }));
+  } catch (e) {
+    console.error(e);
+    throw new Error('Ce fichier Word est endommagé ou illisible.');
+  }
+  return { segments: htmlToSegments(html) };
 }
 
-/**
- * Transforme le HTML produit par mammoth en texte, une ligne par bloc :
- *  - titres (h1…h6) et paragraphes → une ligne chacun ;
- *  - éléments de liste (li)        → "- élément" ;
- *  - cellules de tableau           → séparées par " | ".
- */
-export function htmlToText(html) {
+export function htmlToSegments(html) {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
-  const lines = [];
+  const segments = [];
+  let cur = { loc: 'Début du document', lines: [] };
+  const push = (text, kind) => cur.lines.push({ text, kind });
+  const newSection = (title) => {
+    if (cur.lines.length) segments.push(cur);
+    const short = title.length > 60 ? `${title.slice(0, 57)}…` : title;
+    cur = { loc: `Partie « ${short} »`, lines: [] };
+  };
 
   const walk = (node) => {
     for (const el of node.children) {
       const tag = el.tagName.toLowerCase();
       if (tag === 'ul' || tag === 'ol') {
         for (const li of el.children) {
-          // Texte de l'élément sans ses sous-listes, puis les sous-listes.
-          const own = [...li.childNodes]
-            .filter((n) => !['UL', 'OL'].includes(n.nodeName))
-            .map((n) => n.textContent)
-            .join('')
-            .trim();
-          if (own) lines.push(`- ${own}`);
+          const own = [...li.childNodes].filter((n) => !['UL', 'OL'].includes(n.nodeName)).map((n) => n.textContent).join('').trim();
+          if (own) push(`- ${own}`, 'bullet');
           walk(li);
         }
       } else if (tag === 'table') {
         for (const tr of el.querySelectorAll('tr')) {
           const cells = [...tr.children].map((td) => td.textContent.trim()).filter(Boolean);
-          if (cells.length) lines.push(cells.join(' | '));
+          if (cells.length) cur.lines.push({ text: cells.join(' | '), kind: 'para', noJoin: true });
         }
-        lines.push('');
-      } else if (/^(p|h[1-6])$/.test(tag)) {
+      } else if (/^h[1-6]$/.test(tag)) {
         const text = el.textContent.trim();
-        if (text) {
-          // Ligne vide avant un titre, pour aérer.
-          if (tag.startsWith('h')) lines.push('');
-          lines.push(text);
-        }
+        if (text) { newSection(text); push(text, 'heading'); }
+      } else if (tag === 'p') {
+        const text = el.textContent.trim();
+        if (!text) continue;
+        // Paragraphe court entièrement en gras = titre.
+        const strong = el.querySelector('strong');
+        const isBoldTitle = strong && strong.textContent.trim() === text && text.split(/\s+/).length <= 12 && !/[.;]$/.test(text);
+        if (isBoldTitle) { newSection(text); push(text, 'heading'); } else push(text, 'para');
       } else {
         walk(el);
       }
     }
   };
-
   walk(doc.body);
-  return lines.join('\n');
+  if (cur.lines.length) segments.push(cur);
+  return segments.map((s) => ({ ...s, lines: cleanLines(s.lines) }));
 }

@@ -1,44 +1,51 @@
-// Configuration de Vite (serveur de dev + construction de l'appli)
-// et du plugin PWA (installation sur téléphone + fonctionnement hors ligne).
+// Vite (construction) + PWA (manifest, service worker personnalisé src/sw.js).
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  // Chemins relatifs : l'appli fonctionne quelle que soit l'adresse
-  // (ex. https://moncompte.github.io/revisions/).
-  base: './',
+  base: './', // chemins relatifs : fonctionne à n'importe quelle adresse HTTPS
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate', // met à jour l'appli toute seule
+      strategies: 'injectManifest', // service worker écrit à la main (rappels, notifications)
+      srcDir: 'src',
+      filename: 'sw.js',
+      registerType: 'autoUpdate',
+      injectRegister: false, // enregistré dans src/main.js
       includeAssets: ['icons/*.png'],
+      injectManifest: {
+        rollupFormat: 'iife',
+        globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2,webmanifest}'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+      },
       manifest: {
-        name: 'Révisions',
-        short_name: 'Révisions',
-        description: 'Planifie tes révisions selon la courbe de l\'oubli',
+        id: './',
+        name: 'MedStudy de Iss Boly',
+        short_name: 'MedStudy',
+        description: 'Application d’étude médicale – Licence 3, Semestre 5',
         lang: 'fr',
+        dir: 'ltr',
         start_url: './',
         scope: './',
         display: 'standalone',
-        background_color: '#0c0e11',
-        theme_color: '#0c0e11',
+        orientation: 'portrait',
+        background_color: '#fbf7f9',
+        theme_color: '#8e3b63',
+        categories: ['education', 'medical'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
-      },
-      workbox: {
-        // Tous les fichiers de l'appli sont mis en cache pour le hors ligne.
-        // Le moteur PDF (pdf.js) est gros : on autorise jusqu'à 5 Mo par fichier.
-        globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2}'],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        shortcuts: [
+          { name: 'Importer un cours', short_name: 'Importer', url: './#/importer', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
+          { name: 'Objectifs du jour', short_name: 'Objectifs', url: './#/objectifs', icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }] },
+        ],
       },
     }),
   ],
   test: {
     environment: 'node',
-    // Dans les tests, on utilise la version "navigateur" de mammoth (lecture Word),
-    // la même que dans l'appli.
     alias: { mammoth: 'mammoth/mammoth.browser.js' },
+    exclude: ['tests/e2e/**', 'node_modules/**'],
   },
 });

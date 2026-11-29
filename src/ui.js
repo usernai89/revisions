@@ -1,92 +1,118 @@
-// =============================================================
-// ui.js — Petits outils d'affichage partagés par les écrans
-// =============================================================
-
-import { escapeHtml } from './text.js';
-
+// Outils d'affichage partagés.
+import { escapeHtml } from './analyze/text.js';
 export { escapeHtml };
+export const esc = escapeHtml;
 
-/** Nom affiché de chaque méthode de révision. */
-export const METHOD_LABELS = {
-  reading: 'Lecture guidée',
-  qroc: 'QCM / QROC',
-  recall: 'Rappel actif',
-  cloze: 'Texte à trous',
-  flashcards: 'Flashcards',
-  mix: 'Mélange',
+// Pictogrammes (tracés simples, cohérents, 24×24).
+const P = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+  calendar: '<rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+  cards: '<rect x="3" y="6" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/>',
+  check: '<path d="M4 12.5 9.5 18 20 6.5"/>',
+  checkSquare: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m7.5 12 3 3 6-6.5"/>',
+  quiz: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 1 1 3.4 2.5c-.6.2-.9.7-.9 1.3v.6"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/>',
+  croc: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/>',
+  bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 21v-5h-5"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  back: '<path d="m15 6-6 6 6 6"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+  flip: '<path d="M4 9h13l-3-3M20 15H7l3 3"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
 };
-
-/**
- * Code court de chaque méthode, affiché comme un pictogramme de signalétique
- * (petite boîte avec 3 lettres) sur le tableau des départs.
- */
-export const METHOD_CODES = {
-  reading: 'LEC',
-  qroc: 'QCM',
-  recall: 'RAP',
-  cloze: 'TRO',
-  flashcards: 'FLA',
-  mix: 'MIX',
-};
-
-/** Initiales d'une matière pour sa pastille de ligne : "Anatomie" → "AN". */
-export function lineInitials(name = '') {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const raw = words.length > 1 ? words[0][0] + words[1][0] : name.trim().slice(0, 2);
-  return raw.toUpperCase() || '?';
+export function icon(name, cls = '') {
+  return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 }
 
-/** Noir ou blanc, selon ce qui se lit le mieux sur une couleur de fond. */
-export function inkOn(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance > 0.55 ? '#111' : '#fff';
-}
-
-/** Pastille ronde de ligne (couleur de la matière + initiales). */
-export function lineBadge(subject, color, size = '') {
-  return `<span class="line-badge ${size}" style="--line:${color};--line-ink:${inkOn(color)}"
-    aria-label="${escapeHtml(subject?.name ?? '')}">${escapeHtml(lineInitials(subject?.name))}</span>`;
-}
-
-/** Affiche un petit message en bas de l'écran pendant quelques secondes. */
-export function toast(message) {
-  document.querySelectorAll('.toast').forEach((old) => old.remove()); // un seul message à la fois
+export function toast(message, kind = '') {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
   const el = document.createElement('div');
-  el.className = 'toast';
+  el.className = `toast ${kind}`;
+  el.setAttribute('role', 'status');
   el.textContent = message;
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 2800);
+  setTimeout(() => el.remove(), 3200);
 }
 
-/** Change d'écran (ex. go('#/subjects')). */
-export function go(hash) {
-  location.hash = hash;
-}
-
-/** "2026-10-17" → "samedi 17 octobre". */
-export function formatDateFr(dateStr, withWeekday = true) {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('fr-FR', {
-    weekday: withWeekday ? 'long' : undefined,
-    day: 'numeric',
-    month: 'long',
+/** Fenêtre de confirmation (remplace confirm(), en français). */
+export function confirmDialog(message, { ok = 'Confirmer', cancel = 'Annuler', danger = false } = {}) {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-back';
+    wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><p>${esc(message)}</p>
+      <div class="row end"><button class="btn ghost" data-r="0">${esc(cancel)}</button><button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(ok)}</button></div></div>`;
+    wrap.addEventListener('click', (e) => {
+      const r = e.target.closest('[data-r]')?.dataset.r;
+      if (r !== undefined || e.target === wrap) { wrap.remove(); resolve(r === '1'); }
+    });
+    document.body.appendChild(wrap);
   });
 }
 
-/** 90 → "1 h 30", 45 → "45 min", 120 → "2 h". */
-export function formatMinutes(total) {
-  const h = Math.floor(total / 60);
-  const m = Math.round(total % 60);
-  if (!h) return `${m} min`;
-  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+/** Anneau de progression. */
+export function ring(percent, size = 56, color = 'var(--primary)') {
+  const r = (size - 8) / 2;
+  const c = 2 * Math.PI * r;
+  const off = c * (1 - Math.max(0, Math.min(100, percent)) / 100);
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${percent} %">
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="6"/>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
+    <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" class="ring-txt">${percent}%</text></svg>`;
 }
 
-/** Texte "en retard de 3 jours", "aujourd'hui", "demain", "dans 4 jours". */
-export function relativeDay(days) {
-  if (days === 0) return "aujourd'hui";
-  if (days === 1) return 'demain';
-  if (days === -1) return 'en retard d\'1 jour';
-  if (days < 0) return `en retard de ${-days} jours`;
-  return `dans ${days} jours`;
+export function bar(percent, color = 'var(--primary)') {
+  return `<div class="bar" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.max(0, Math.min(100, percent))}%;background:${color}"></span></div>`;
+}
+
+export function subjectDot(s) {
+  return `<span class="dot" style="background:${s.color}"></span>`;
+}
+export function subjectChip(s) {
+  return `<span class="chip" style="--c:${s.color};--cs:${s.soft}">${esc(s.short)}</span>`;
+}
+
+export function pageHeader(title, { back, sub, actions = '' } = {}) {
+  return `<header class="page-head">${back ? `<a class="icon-btn" href="${back}" aria-label="Retour">${icon('back')}</a>` : ''}
+    <div class="ph-text"><h1>${esc(title)}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}</div>${actions}</header>`;
+}
+
+export function empty(text, action = '') {
+  return `<div class="empty"><p>${text}</p>${action}</div>`;
+}
+
+/** Lit les paramètres de l'adresse : #/qcm?matiere=pharma → { matiere: 'pharma' } */
+export function queryParams() {
+  const q = location.hash.split('?')[1] || '';
+  return Object.fromEntries(new URLSearchParams(q));
+}
+
+export function plural(n, word, pluralWord = `${word}s`) {
+  return `${n} ${n > 1 ? pluralWord : word}`;
+}
+
+/** Mélange (affichage des propositions de QCM). */
+export function shuffled(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+export function sourceTag(source) {
+  if (!source?.loc) return '';
+  return `<span class="src">${icon('file')} ${esc(source.loc)}</span>`;
 }

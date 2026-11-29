@@ -1,4 +1,4 @@
-# Publie automatiquement l'appli sur GitHub Pages
+# Publie automatiquement MedStudy sur GitHub Pages
 # à chaque modification de la branche "main".
 # (Réglage à faire une fois : Settings → Pages → Source : "GitHub Actions")
 name: Publication GitHub Pages

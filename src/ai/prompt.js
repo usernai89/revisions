@@ -1,141 +1,87 @@
-// =============================================================
-// ai/prompt.js — Ce qu'on demande à l'IA, et la vérification de sa réponse
-// =============================================================
-// Cette partie est la même quel que soit le fournisseur (Claude, OpenAI, Mistral…).
-//
-// On demande des questions au format JSON :
-//   { "questions": [ { kind, context, prompt, answer, options, explanation }, ... ] }
-//   - kind        : "qcm" ou "qroc"
-//   - context     : énoncé de cas clinique ("" s'il n'y en a pas)
-//   - prompt      : la question
-//   - answer      : la réponse attendue (QROC ; "" pour un QCM)
-//   - options     : les propositions du QCM [{ text, correct }] ([] pour une QROC)
-//   - explanation : explication de la correction (facultatif, "" sinon)
-//
-// L'IA peut se tromper de format : normalizeAiQuestions() vérifie et nettoie
-// chaque question, et écarte celles qui sont inutilisables.
+// Génération FACULTATIVE par IA (Claude) — consigne stricte + vérification.
+// Toute question dont la citation ou la réponse ne se retrouve pas dans le cours est rejetée.
+import { normalize } from '../analyze/text.js';
 
-/** Schéma JSON de la réponse (utilisé pour imposer le format quand le fournisseur le permet). */
-export const QUESTIONS_SCHEMA = {
-  type: 'object',
-  properties: {
-    questions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          kind: { type: 'string', enum: ['qcm', 'qroc'] },
-          context: { type: 'string' },
-          prompt: { type: 'string' },
-          answer: { type: 'string' },
-          options: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                text: { type: 'string' },
-                correct: { type: 'boolean' },
-              },
-              required: ['text', 'correct'],
-              additionalProperties: false,
-            },
-          },
-          explanation: { type: 'string' },
-        },
-        required: ['kind', 'context', 'prompt', 'answer', 'options', 'explanation'],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ['questions'],
-  additionalProperties: false,
-};
+const S = (props, req = Object.keys(props)) => ({ type: 'object', properties: props, required: req, additionalProperties: false });
+const str = { type: 'string' };
+export const SCHEMA = S({
+  flashcards: { type: 'array', items: S({ front: str, back: str, quote: str, location: str }) },
+  qcm: { type: 'array', items: S({ prompt: str, options: { type: 'array', items: S({ text: str, correct: { type: 'boolean' } }) }, explanation: str, quote: str, location: str }) },
+  crocs: { type: 'array', items: S({ objective: str, prompt: str, answer: str, quote: str, location: str }) },
+});
 
-/**
- * Construit la consigne envoyée à l'IA.
- * @param {object} lesson — { title, text, highlights }
- * @param {object} options — { count, subjectName, existingPrompts }
- * @returns {{ system: string, user: string }}
- */
-export function buildPrompt(lesson, { count = 10, subjectName = '', existingPrompts = [] } = {}) {
+export function courseAsText(segments) {
+  return segments.map((s) => `[${s.loc}]\n${s.lines.map((l) => l.text).join('\n')}`).join('\n\n');
+}
+
+export function buildPrompt({ title, subjectName, mode, objectives, segments, count }) {
   const system = [
-    "Tu aides un étudiant en médecine à réviser. Tu écris des questions d'entraînement en français,",
-    'à partir du cours fourni, comme celles des examens : précises, sans ambiguïté, sur les points importants.',
-    "Appuie-toi uniquement sur le contenu du cours : n'invente pas de notion qui n'y figure pas.",
-    'Réponds uniquement avec un objet JSON valide, sans texte autour.',
+    'Tu prépares des exercices de révision pour une étudiante en médecine (Licence 3), en français.',
+    'RÈGLE ABSOLUE : tu utilises EXCLUSIVEMENT le contenu du cours fourni. Tu n’ajoutes aucune connaissance extérieure, tu ne complètes pas le cours, tu n’inventes rien.',
+    'Les réponses reprennent les formulations du cours (citations exactes ou très proches), sans modifier les écrits des professeurs.',
+    'Pour chaque élément, "quote" est une citation EXACTE et continue du cours (copiée mot pour mot, au moins 8 mots) qui justifie la réponse, et "location" est le repère entre crochets qui la précède (ex. « Page 3 », « Diapositive 5 »).',
+    'Si une information n’est pas dans le cours, ne crée pas l’élément.',
   ].join(' ');
-
-  const highlights = lesson.highlights?.length
-    ? `\nPoints que l'étudiant a surlignés (à couvrir en priorité) :\n${lesson.highlights.map((h) => `- ${h}`).join('\n')}\n`
-    : '';
-  const avoid = existingPrompts.length
-    ? `\nQuestions qui existent déjà (n'en fais pas de doublon) :\n${existingPrompts.map((p) => `- ${p}`).join('\n')}\n`
-    : '';
-
-  const user = `Matière : ${subjectName || 'non précisée'}
-Leçon : ${lesson.title}
-${highlights}${avoid}
-Écris ${count} questions variées sur ce cours :
-- environ deux tiers de QCM : 4 ou 5 propositions, une ou plusieurs justes, avec une explication courte de la correction ;
-- le reste en QROC : une question appelant une réponse courte (un mot, une liste, une phrase), avec la réponse attendue ;
-- quand le cours s'y prête, transforme quelques questions en cas clinique : un court énoncé (âge, terrain, symptômes) dans "context", puis la question.
-
-Format JSON attendu :
-{"questions": [{"kind": "qcm" ou "qroc", "context": "énoncé du cas clinique ou chaîne vide", "prompt": "la question", "answer": "réponse attendue (QROC) ou chaîne vide (QCM)", "options": [{"text": "proposition", "correct": true ou false}] (liste vide pour une QROC), "explanation": "explication ou chaîne vide"}]}
-
-Cours :
-"""
-${lesson.text}
-"""`;
-
+  const tasks = mode === 'crocs'
+    ? `Matière : sémiologie → AUCUN QCM ("qcm": []). Écris des CROCS (questions à réponse rédigée) élaborés à partir des objectifs pédagogiques : pour chaque objectif, 1 à 3 questions pertinentes, avec une réponse détaillée composée des passages du cours. Indique l’objectif concerné dans "objective". Ajoute aussi jusqu’à ${count} flashcards.`
+    : `Écris jusqu’à ${count} QCM (4 ou 5 propositions, une ou plusieurs justes ; les propositions fausses doivent être clairement fausses d’après le cours) avec une justification fondée sur le cours, et jusqu’à ${count} flashcards. "crocs": [].`;
+  const user = `Cours : ${title}\nMatière : ${subjectName}\nObjectifs pédagogiques repérés : ${objectives.length ? objectives.map((o) => `\n- ${o.text}`).join('') : 'aucun'}\n\n${tasks}\n\nTexte du cours :\n"""\n${courseAsText(segments)}\n"""`;
   return { system, user };
 }
 
-/**
- * Lit la réponse de l'IA (texte JSON, éventuellement entouré de ```json … ```).
- * Lance une erreur lisible si ce n'est pas du JSON.
- */
-export function parseAiJson(text) {
-  const cleaned = String(text ?? '')
-    .trim()
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '');
-  try {
-    return JSON.parse(cleaned);
-  } catch {
-    throw new Error("L'IA n'a pas répondu dans le format attendu. Réessaie.");
-  }
-}
-
-/**
- * Vérifie et nettoie les questions renvoyées par l'IA.
- * Garde seulement les questions utilisables, au format de l'appli.
- */
-export function normalizeAiQuestions(data) {
-  const list = Array.isArray(data?.questions) ? data.questions : [];
+const trigrams = (t) => {
+  const w = normalize(t).split(' ').filter(Boolean);
   const out = [];
-  for (const q of list) {
-    const prompt = str(q?.prompt);
-    if (!prompt) continue;
-    const context = str(q.context);
-    const explanation = str(q.explanation);
-
-    const options = Array.isArray(q.options)
-      ? q.options.map((o) => ({ text: str(o?.text), correct: o?.correct === true })).filter((o) => o.text)
-      : [];
-
-    // Un QCM doit avoir au moins 2 propositions dont au moins une juste.
-    if (q.kind === 'qcm' && options.length >= 2 && options.some((o) => o.correct)) {
-      out.push({ kind: 'qcm', prompt, context, options: options.slice(0, 8), explanation, answer: '' });
-      continue;
-    }
-    // Sinon, c'est une QROC (si une réponse est fournie).
-    const answer = str(q.answer) || explanation;
-    if (answer) out.push({ kind: 'qroc', prompt, context, answer });
-  }
+  for (let i = 0; i + 2 < w.length; i++) out.push(`${w[i]} ${w[i + 1]} ${w[i + 2]}`);
   return out;
+};
+/** Part des groupes de 3 mots du texte qui figurent dans le cours. */
+export function coverage(text, docNorm) {
+  const g = trigrams(text);
+  if (!g.length) return docNorm.includes(normalize(text)) ? 1 : 0;
+  return g.filter((x) => docNorm.includes(x)).length / g.length;
+}
+export function quoteFound(quote, docNorm) {
+  const q = normalize(quote);
+  return q.split(' ').length >= 5 && docNorm.includes(q);
 }
 
-function str(value) {
-  return typeof value === 'string' ? value.trim() : '';
+/** Vérifie la réponse de l'IA ; renvoie { items, rejected } au format de l'appli. */
+export function verifyAiItems(data, segments, mode) {
+  const docNorm = normalize(segments.flatMap((s) => s.lines.map((l) => l.text)).join(' '));
+  const locs = new Set(segments.map((s) => s.loc));
+  const items = [];
+  let rejected = 0;
+  const loc = (l) => (locs.has(String(l).replace(/[[\]]/g, '').trim()) ? String(l).replace(/[[\]]/g, '').trim() : 'Cours');
+  for (const f of data?.flashcards ?? []) {
+    if (f.front && f.back && quoteFound(f.quote, docNorm) && coverage(f.back, docNorm) >= 0.6) {
+      items.push({ type: 'flashcard', origin: 'ia', front: f.front.trim(), back: f.back.trim(), source: { loc: loc(f.location), quote: f.quote } });
+    } else rejected++;
+  }
+  if (mode === 'qcm') {
+    for (const q of data?.qcm ?? []) {
+      const options = (q.options ?? []).filter((o) => o.text?.trim());
+      const ok = q.prompt && options.length >= 3 && options.some((o) => o.correct) && quoteFound(q.quote, docNorm) &&
+        options.filter((o) => o.correct).every((o) => coverage(o.text, docNorm) >= 0.5 || docNorm.includes(normalize(o.text)));
+      if (ok) {
+        items.push({ type: 'qcm', origin: 'ia', prompt: q.prompt.trim(), multi: options.filter((o) => o.correct).length > 1,
+          options: options.map((o) => ({ text: o.text.trim(), correct: !!o.correct })), explanation: `${q.explanation?.trim() || ''} Le cours indique : « ${q.quote} »`.trim(),
+          source: { loc: loc(q.location), quote: q.quote } });
+      } else rejected++;
+    }
+  }
+  if (mode === 'crocs') {
+    for (const c of data?.crocs ?? []) {
+      if (c.prompt && c.answer && quoteFound(c.quote, docNorm) && coverage(c.answer, docNorm) >= 0.6) {
+        items.push({ type: 'croc', origin: 'ia', objective: c.objective || null, prompt: c.prompt.trim(),
+          answerParts: [{ loc: loc(c.location), lines: c.answer.split('\n').map((l) => l.trim()).filter(Boolean) }], source: { loc: loc(c.location), quote: c.quote } });
+      } else rejected++;
+    }
+  }
+  return { items, rejected };
+}
+
+export function parseAiJson(text) {
+  const cleaned = String(text ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try { return JSON.parse(cleaned); } catch { throw new Error('L’IA n’a pas répondu dans le format attendu. Réessaie.'); }
 }
