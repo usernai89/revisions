@@ -1,12 +1,13 @@
 {
-  "name": "revisions",
+  "name": "medstudy",
   "version": "1.0.0",
-  "description": "Application de révision hors ligne (PWA) basée sur la répétition espacée",
+  "description": "MedStudy de Iss Boly – application d’étude médicale installable (PWA), Licence 3 – Semestre 5",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
-    "preview": "vite preview --host",
-    "test": "vitest run"
+    "preview": "vite preview --host --port 4173",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs"
   },
   "repository": {
     "type": "git",
@@ -21,6 +22,7 @@
   "homepage": "https://github.com/usernai89/revisions#readme",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.135.0",
+    "@fontsource/fraunces": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/nunito": "^5.3.0",
     "dexie": "^4.4.6",
@@ -33,7 +35,10 @@
     "jsdom": "^29.1.1",
     "vite": "^8.3.4",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1"
   },
   "type": "module",
   "private": true

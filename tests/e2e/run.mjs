@@ -1,0 +1,206 @@
+// Test de bout en bout : appli construite (dist/) servie localement, Chromium en taille Galaxy A52.
+// Lancer : npm run build && npm run test:e2e
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const SHOTS = process.env.SHOTS || 'tests/e2e/captures';
+mkdirSync(SHOTS, { recursive: true });
+const fx = (n) => resolve('tests/fixtures', n);
+const URL = 'http://localhost:4173/';
+let failures = 0;
+const ok = (cond, msg) => { console.log(`${cond ? '✔' : '✘'} ${msg}`); if (!cond) failures++; };
+
+const server = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 2500));
+
+const browser = await chromium.launch({ channel: 'chromium' });
+const context = await browser.newContext({
+  viewport: { width: 412, height: 915 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'fr-FR',
+  userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A525F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+});
+await context.grantPermissions(['notifications'], { origin: 'http://localhost:4173' });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+const shot = (n) => page.screenshot({ path: `${SHOTS}/${n}.png`, fullPage: true });
+const go = async (hash) => { await page.goto(URL + hash); await page.waitForTimeout(400); };
+
+try {
+  await go('#/accueil');
+  ok(await page.locator('h1').first().textContent().then((t) => t.includes('Iss')), 'Accueil : message de bienvenue');
+  await shot('01-accueil-vide');
+
+  await go('#/matieres');
+  const tiles = await page.locator('.subject-tile b').allTextContents();
+  ok(tiles.length === 5 && tiles.includes('Parasitologie–mycologie') && tiles.includes('Sémiologie médicale et chirurgicale'), `5 matières : ${tiles.join(' | ')}`);
+
+  await go('#/calendrier');
+  const edt = await page.locator('section').last().textContent();
+  ok(/Lundi\s*Sémiologie/.test(edt) && /Vendredi\s*Parasitologie–mycologie/.test(edt) && /Samedi\s*Révisions : lundi → mercredi/.test(edt) && /Dimanche\s*Révisions : jeudi → vendredi \+ bilan/.test(edt), 'Emploi du temps hebdomadaire conforme');
+
+  // ---- Import des trois formats ----
+  for (const [file, subject, kind] of [['semio-dyspnee.pdf', 'semio', 'PDF'], ['pharmaco-cinetique.docx', 'pharma', 'DOCX'], ['parasito-paludisme.pptx', 'parasito', 'PPTX']]) {
+    await go('#/importer');
+    await page.setInputFiles('#file', fx(file));
+    await page.waitForSelector('#save', { timeout: 20000 });
+    const sel = await page.locator('#subject').inputValue();
+    ok(sel === subject, `Import ${kind} : matière détectée = ${sel}`);
+    if (kind === 'PDF') await shot('02-import-analyse');
+    await page.click('#save');
+    await page.waitForURL(/#\/cours\/\d+/, { timeout: 10000 });
+    await page.waitForSelector('.page-head h1');
+    const title = await page.locator('.page-head h1').textContent();
+    ok(title.length > 3, `Import ${kind} : cours enregistré « ${title} »`);
+    if (kind === 'PDF') await shot('03-cours');
+  }
+
+  // Erreur : fichier non pris en charge
+  await go('#/importer');
+  await page.setInputFiles('#file', { name: 'vieux.doc', mimeType: 'application/msword', buffer: Buffer.from('x') });
+  await page.waitForSelector('.notice.err');
+  ok((await page.locator('.notice.err').textContent()).includes('.docx'), 'Fichier .doc refusé avec un message clair');
+  // Erreur : PDF sans texte
+  await page.setInputFiles('#file', { name: 'scan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF') });
+  await page.waitForSelector('#save, .notice.err', { timeout: 15000 });
+  const scanMsg = await page.locator('#out').textContent();
+  ok(/illisible|pas de texte|scann/i.test(scanMsg), 'PDF sans texte : échec signalé, aucun exercice');
+  await shot('04-import-illisible');
+
+  // ---- Persistance après rechargement ----
+  await page.reload(); await page.waitForTimeout(600);
+  const counts = await page.evaluate(async () => {
+    const open = indexedDB.open('medstudy');
+    const db = await new Promise((r) => { open.onsuccess = () => r(open.result); });
+    const count = (t) => new Promise((r) => { const q = db.transaction(t).objectStore(t).count(); q.onsuccess = () => r(q.result); });
+    const sizes = await new Promise((r) => { const q = db.transaction('files').objectStore('files').getAll(); q.onsuccess = () => r(q.result.map((f) => f.blob.size)); });
+    return { courses: await count('courses'), files: await count('files'), items: await count('items'), sizes };
+  });
+  ok(counts.courses === 3 && counts.files === 3 && counts.sizes.every((s) => s > 1000), `Données conservées : ${JSON.stringify(counts)}`);
+
+  // ---- Matière sémiologie : CROCS, pas de QCM ----
+  await go('#/crocs');
+  const nCrocs = await page.locator('.croc').count();
+  ok(nCrocs >= 5, `CROCS affichés : ${nCrocs}`);
+  ok(await page.locator('text=Objectif : Décrire les signes de lutte respiratoire').count() === 1, 'CROCS regroupés par objectif');
+  ok(await page.locator('.tag', { hasText: 'non traité' }).count() >= 1, 'Objectif absent du cours signalé « non traité »');
+  const first = page.locator('.croc').first();
+  await first.locator('.reveal').click();
+  ok(await first.locator('.answer').isVisible(), 'Réponse CROC affichée');
+  await first.locator('[data-g="0"]').click();
+  await page.waitForTimeout(300);
+  await shot('05-crocs');
+  await go('#/qcm?matiere=semio');
+  ok((await page.textContent('main')).includes('uniquement avec les CROCS'), 'Pas de QCM en sémiologie');
+
+  // ---- Flashcards ----
+  await go('#/flashcards?matiere=pharma&mode=tout');
+  await page.click('#flip');
+  await page.waitForTimeout(500);
+  ok(await page.locator('.flash.flipped').count() === 1, 'Flashcard retournée');
+  await shot('06-flashcard-verso');
+  await page.click('[data-g="0"]');
+  await page.click('#flip'); await page.waitForTimeout(450); await page.click('[data-g="2"]');
+  await go('#/flashcards?creer=1&matiere=bota');
+  await page.fill('#front', 'Question personnelle de botanique');
+  await page.fill('#back', 'Réponse personnelle');
+  await page.click('form button.primary');
+  await page.waitForTimeout(300);
+  await go('#/flashcards?matiere=bota&mode=tout');
+  ok((await page.textContent('.face.front')).includes('Question personnelle'), 'Flashcard manuelle créée et révisable');
+
+  // ---- QCM ----
+  await go('#/qcm?matiere=pharma&mode=tout&n=5');
+  for (let i = 0; i < 5; i++) {
+    await page.locator('.opt').first().click();
+    await page.click('#validate');
+    await page.waitForSelector('#next');
+    if (i === 0) {
+      ok((await page.textContent('.explain')).includes('Le cours') || (await page.textContent('.explain')).includes('cours cite'), 'Correction justifiée par le cours');
+      ok(await page.locator('.explain .src').count() === 1, 'Source (partie du cours) indiquée');
+      await shot('07-qcm-correction');
+    }
+    await page.click('#next');
+  }
+  await page.waitForSelector('text=Score final');
+  ok(/\/ 20/.test(await page.textContent('main')), 'Score final affiché');
+  await shot('08-qcm-score');
+  await go('#/qcm');
+  const nHist = await page.locator('a[href^="#/qcm?correction="]').count(); ok(nHist === 1, `Historique des résultats conservé (${nHist})`);
+
+  // ---- Objectifs ----
+  await go('#/objectifs');
+  for (const t of ['Apprendre 30 flashcards', 'Répondre à 20 QCM']) { await page.fill('#txt', t); await page.click('#add button.primary'); await page.waitForTimeout(250); }
+  await page.locator('[data-id]').first().check();
+  await page.waitForTimeout(300);
+  ok((await page.textContent('main')).includes('1 réalisé · 1 non réalisé · 50 %'), 'Objectifs : 1/2 réalisé, 50 %');
+  await shot('09-objectifs');
+  await go('#/objectifs?vue=semaine');
+  ok((await page.textContent('main')).includes('1 objectif réalisé sur 2'), 'Bilan de la semaine');
+
+  // ---- Révisions programmées ----
+  await go('#/matieres'); await page.click('.subject-tile >> nth=1');
+  await page.waitForSelector('.card[href^="#/cours/"]');
+  await page.click('.card[href^="#/cours/"]');
+  await page.click('#studied');
+  await page.waitForTimeout(400);
+  ok(await page.locator('.list-item .tag', { hasText: 'J+30' }).count() === 1, 'Révisions J+1 → J+30 programmées');
+  await go('#/calendrier?liste=avenir');
+  ok(await page.locator('.list-item', { hasText: 'J+1' }).count() >= 1, 'Révisions à venir visibles dans le calendrier');
+  await shot('10-calendrier');
+
+  // ---- Accueil rempli ----
+  await go('#/accueil');
+  await shot('11-accueil');
+  ok(await page.locator('#bell .badge').count() === 1, 'Cloche avec pastille de notifications');
+
+  // ---- Notifications ----
+  await go('#/notifications');
+  await page.check('#on');
+  await page.click('#save');
+  await page.waitForTimeout(500);
+  await page.click('#test');
+  await page.waitForTimeout(800);
+  const notifs = await page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title));
+  ok(notifs.includes('MedStudy de Iss Boly'), `Notification Android envoyée via le service worker (${notifs.join(', ')})`);
+  const slotSent = await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    reg.active.postMessage({ type: 'check-reminders' });
+    await new Promise((r) => setTimeout(r, 800));
+    return (await reg.getNotifications()).length;
+  });
+  ok(slotSent >= 1, 'Le service worker sait envoyer les rappels programmés');
+  await shot('12-notifications');
+
+  // ---- Installation + hors ligne ----
+  const manifest = await page.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+  ok(manifest.name === 'MedStudy de Iss Boly' && manifest.display === 'standalone' && manifest.icons.some((i) => i.sizes === '512x512'), 'Manifest installable');
+  ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'Service worker actif');
+  await context.setOffline(true);
+  await page.reload(); await page.waitForTimeout(800);
+  await go('#/matiere/pharma');
+  ok((await page.textContent('main')).includes('Pharmacocinétique'), 'Fonctionne hors ligne (cours visibles sans réseau)');
+  await go('#/importer');
+  await page.setInputFiles('#file', fx('parasito-paludisme.pptx'));
+  await page.waitForSelector('#save', { timeout: 20000 });
+  ok(true, 'Import possible hors ligne');
+  await go('#/importer');
+  await page.setInputFiles('#file', fx('semio-dyspnee.pdf'));
+  await page.waitForSelector('#save', { timeout: 20000 });
+  ok(true, 'Lecture PDF possible hors ligne');
+  await context.setOffline(false);
+
+  ok(errors.length === 0, `Aucune erreur JavaScript${errors.length ? ` : ${errors.join(' / ')}` : ''}`);
+} catch (e) {
+  console.error(e);
+  await shot('erreur');
+  failures++;
+} finally {
+  await browser.close();
+  server.kill(); spawn('pkill', ['-f', 'vite preview']);
+}
+console.log(failures ? `\n${failures} échec(s)` : '\nTous les tests de bout en bout sont passés.');
+process.exit(failures ? 1 : 0);

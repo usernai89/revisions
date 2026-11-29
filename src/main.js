@@ -1,79 +1,89 @@
-// =============================================================
-// main.js — Point d'entrée : démarrage et navigation entre écrans
-// =============================================================
-// La navigation utilise l'adresse après le "#" (ex. #/subject/3).
-// Avantage : le bouton "retour" du téléphone fonctionne tout seul,
-// et ça marche hors ligne sans serveur.
-
-// Polices incluses dans l'appli (donc disponibles hors ligne).
-import '@fontsource/nunito/latin-400';
-import '@fontsource/nunito/latin-700';
-import '@fontsource/nunito/latin-800';
-import '@fontsource/jetbrains-mono/latin-400';
-import '@fontsource/jetbrains-mono/latin-500';
+// Démarrage, navigation (adresse après #), barre du haut et du bas.
+import '@fontsource/nunito/latin-400.css';
+import '@fontsource/nunito/latin-600.css';
+import '@fontsource/nunito/latin-700.css';
+import '@fontsource/nunito/latin-800.css';
+import '@fontsource/fraunces/latin-600.css';
 import './styles.css';
-import { getSettings, applyTheme } from './settings.js';
+import { icon } from './ui.js';
+import { getSetting } from './core/db.js';
+import { initNotifications, refreshBell } from './notify.js';
 
-import * as today from './screens/today.js';
-import * as subjects from './screens/subjects.js';
-import * as subject from './screens/subject.js';
-import * as addLesson from './screens/addLesson.js';
-import * as lesson from './screens/lesson.js';
-import * as review from './screens/review.js';
-import * as settings from './screens/settings.js';
-import * as stats from './screens/stats.js';
-import { renderNew as newQuestion, renderEdit as editQuestion } from './screens/questionEdit.js';
+import * as accueil from './screens/accueil.js';
+import * as matieres from './screens/matieres.js';
+import * as matiere from './screens/matiere.js';
+import * as cours from './screens/cours.js';
+import * as importer from './screens/importer.js';
+import * as calendrier from './screens/calendrier.js';
+import * as flashcards from './screens/flashcards.js';
+import * as qcm from './screens/qcm.js';
+import * as crocs from './screens/crocs.js';
+import * as objectifs from './screens/objectifs.js';
+import * as notifications from './screens/notifications.js';
+import * as reglages from './screens/reglages.js';
 
-// Liste des écrans : motif de l'adresse → écran + onglet surligné en bas.
+const TABS = [
+  ['accueil', 'home', 'Accueil'], ['matieres', 'book', 'Matières'], ['calendrier', 'calendar', 'Calendrier'],
+  ['flashcards', 'cards', 'Flashcards'], ['qcm', 'quiz', 'QCM'], ['crocs', 'croc', 'CROCS'], ['objectifs', 'target', 'Objectifs'],
+];
+
 const ROUTES = [
-  { pattern: /^#\/today$/, screen: today, tab: 'today' },
-  { pattern: /^#\/subjects$/, screen: subjects, tab: 'subjects' },
-  { pattern: /^#\/subject\/(\d+)$/, screen: subject, tab: 'subjects' },
-  { pattern: /^#\/subject\/(\d+)\/add$/, screen: addLesson, tab: 'subjects' },
-  { pattern: /^#\/lesson\/(\d+)$/, screen: lesson, tab: 'subjects' },
-  { pattern: /^#\/lesson\/(\d+)\/question$/, screen: { render: newQuestion }, tab: 'subjects' },
-  { pattern: /^#\/question\/(\d+)$/, screen: { render: editQuestion }, tab: 'subjects' },
-  { pattern: /^#\/review\/(\d+)$/, screen: review, tab: 'today' },
-  { pattern: /^#\/stats$/, screen: stats, tab: 'stats' },
-  { pattern: /^#\/settings$/, screen: settings, tab: 'settings' },
+  [/^accueil$/, accueil, 'accueil'],
+  [/^matieres$/, matieres, 'matieres'],
+  [/^matiere\/(\w+)$/, matiere, 'matieres'],
+  [/^cours\/(\d+)$/, cours, 'matieres'],
+  [/^importer$/, importer, 'matieres'],
+  [/^calendrier$/, calendrier, 'calendrier'],
+  [/^flashcards$/, flashcards, 'flashcards'],
+  [/^qcm$/, qcm, 'qcm'],
+  [/^crocs$/, crocs, 'crocs'],
+  [/^objectifs$/, objectifs, 'objectifs'],
+  [/^notifications$/, notifications, null],
+  [/^reglages$/, reglages, null],
 ];
 
 const app = document.getElementById('app');
 
-/** Affiche l'écran correspondant à l'adresse actuelle. */
+function renderChrome() {
+  document.getElementById('tabbar').innerHTML = TABS.map(([id, ic, label]) => `<a href="#/${id}" data-tab="${id}">${icon(ic)}<span>${label}</span></a>`).join('');
+  document.getElementById('bell').innerHTML = icon('bell');
+  document.getElementById('gear').innerHTML = icon('gear');
+}
+
+let current = null;
 async function router() {
-  const hash = location.hash || '#/today';
-  const route = ROUTES.find((r) => r.pattern.test(hash));
-  if (!route) {
-    location.hash = '#/today';
-    return;
-  }
-  const params = hash.match(route.pattern).slice(1).map(Number);
-
-  // Surligne l'onglet actif dans la barre du bas.
-  document.querySelectorAll('#tabbar a').forEach((a) => {
-    a.classList.toggle('active', a.dataset.tab === route.tab);
-  });
-
-  app.innerHTML = '';
-  app.removeAttribute('style'); // efface la couleur de ligne de l'écran précédent
+  const path = (location.hash.replace(/^#\/?/, '') || 'accueil').split('?')[0];
+  const route = ROUTES.find(([re]) => re.test(path));
+  if (!route) { location.hash = '#/accueil'; return; }
+  const [re, screen, tab] = route;
+  const params = path.match(re).slice(1).map((p) => (/^\d+$/.test(p) ? Number(p) : p));
+  document.querySelectorAll('#tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
+  current?.leave?.();
+  current = screen;
+  // Nouveau conteneur à chaque navigation : une action encore en cours sur l'écran
+  // précédent ne peut plus rien afficher par-dessus le nouvel écran.
+  const view = document.createElement('div');
+  view.innerHTML = '<div class="row" style="justify-content:center;padding:40px"><div class="spinner"></div></div>';
+  app.replaceChildren(view);
   window.scrollTo(0, 0);
   try {
-    await route.screen.render(app, ...params);
+    await screen.render(view, ...params);
   } catch (err) {
     console.error(err);
-    app.innerHTML = `<div class="error-panel">Oups, une erreur est survenue : ${err.message}</div>`;
+    view.innerHTML = `<div class="error-panel"><b>Une erreur est survenue.</b><p>${String(err.message || err)}</p><a class="btn" href="#/accueil">Retour à l’accueil</a></div>`;
   }
+  refreshBell();
 }
 
 async function start() {
-  const s = await getSettings();
-  applyTheme(s.theme);
+  const theme = await getSetting('theme', 'auto');
+  if (theme !== 'auto') document.documentElement.dataset.theme = theme;
+  renderChrome();
   window.addEventListener('hashchange', router);
-  router();
-
-  // Demande au navigateur de ne pas effacer nos données s'il manque de place.
-  navigator.storage?.persist?.();
+  await router();
+  // Demande au navigateur de ne jamais effacer les données (cours, résultats).
+  try { await navigator.storage?.persist?.(); } catch { /* ignoré */ }
+  initNotifications();
 }
 
 start();

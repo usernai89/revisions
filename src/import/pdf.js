@@ -1,52 +1,80 @@
-// =============================================================
-// import/pdf.js — Extraction du texte d'un PDF (avec pdf.js de Mozilla)
-// =============================================================
-// Tout se passe dans le téléphone : le fichier n'est envoyé nulle part.
-// Attention : un PDF "scanné" (photos de pages) ne contient pas de texte,
-// il faudrait de la reconnaissance de caractères (OCR) — non prévu pour l'instant.
+// Extraction d'un PDF page par page (pdf.js), avec repérage des titres par la taille de police.
+import { cleanLines } from '../analyze/text.js';
 
-import { cleanText } from '../text.js';
-
-/**
- * Lit un fichier PDF et renvoie son texte nettoyé.
- * @param {File} file — le fichier choisi par l'utilisateur
- * @param {(page:number, total:number) => void} onProgress — pour afficher l'avancement
- */
-export async function extractPdfText(file, onProgress = () => {}) {
-  // pdf.js est gros : on ne le charge qu'au moment où on en a besoin.
+async function loadPdfjs() {
   const pdfjs = await import('pdfjs-dist');
   const workerUrl = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  return pdfjs;
+}
 
-  const data = new Uint8Array(await file.arrayBuffer());
-  const pdf = await pdfjs.getDocument({ data }).promise;
+/** pdfjsLib peut être fourni (tests automatiques) ; sinon pdf.js est chargé à la demande. */
+export async function extractPdf(data, onProgress = () => {}, pdfjsLib = null) {
+  const pdfjs = pdfjsLib || (await loadPdfjs());
+
+  let pdf;
+  try {
+    pdf = await pdfjs.getDocument({ data: new Uint8Array(data) }).promise;
+  } catch (e) {
+    if (e?.name === 'PasswordException') throw new Error('Ce PDF est protégé par un mot de passe : impossible de le lire.');
+    throw new Error('Ce fichier PDF est endommagé ou illisible.');
+  }
 
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     onProgress(n, pdf.numPages);
     const page = await pdf.getPage(n);
     const content = await page.getTextContent();
-    pages.push(itemsToText(content.items));
+    pages.push(itemsToLines(content.items));
   }
-  return cleanText(pages.join('\n\n'));
+
+  // Taille de police la plus fréquente = texte normal ; nettement plus grand = titre.
+  const sizes = pages.flat().flatMap((l) => Array(Math.max(1, l.text.length)).fill(Math.round(l.size)));
+  const body = mode(sizes) || 10;
+
+  // En-têtes / pieds de page répétés sur plus de la moitié des pages : on les retire.
+  const counts = new Map();
+  pages.forEach((lines) => new Set(lines.map((l) => l.text.trim())).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
+  const repeated = pdf.numPages >= 4 ? new Set([...counts].filter(([t, c]) => c > pdf.numPages / 2 && t.length < 90).map(([t]) => t)) : new Set();
+
+  const segments = pages.map((lines, i) => ({
+    loc: `Page ${i + 1}`,
+    lines: cleanLines(lines
+      .filter((l) => !repeated.has(l.text.trim()))
+      .map((l) => ({ text: l.text, kind: l.size >= body * 1.18 && l.text.split(/\s+/).length <= 16 ? 'heading' : 'para' }))),
+  }));
+  return { segments, pageCount: pdf.numPages };
 }
 
-/**
- * Recompose les lignes d'une page à partir des morceaux de texte de pdf.js.
- * Chaque morceau a une position (transform[5] = hauteur sur la page) :
- * quand la hauteur change, on passe à la ligne.
- */
-function itemsToText(items) {
-  let text = '';
-  let lastY = null;
-  for (const item of items) {
-    if (!('str' in item)) continue;
-    const y = item.transform[5];
-    if (lastY !== null && Math.abs(y - lastY) > 2 && !text.endsWith('\n')) text += '\n';
-    text += item.str;
-    // Fin de ligne signalée par pdf.js (sans doubler les retours à la ligne).
-    if (item.hasEOL && !text.endsWith('\n')) text += '\n';
-    lastY = y;
+function mode(arr) {
+  const m = new Map();
+  let best = null; let n = 0;
+  for (const v of arr) {
+    const c = (m.get(v) || 0) + 1; m.set(v, c);
+    if (c > n) { n = c; best = v; }
   }
-  return text;
+  return best;
+}
+
+/** Regroupe les morceaux de texte de pdf.js en lignes (même hauteur sur la page). */
+function itemsToLines(items) {
+  const lines = [];
+  let cur = null;
+  for (const it of items) {
+    if (!('str' in it)) continue;
+    const y = it.transform[5];
+    const size = Math.hypot(it.transform[2], it.transform[3]) || it.height || 0;
+    if (!cur || Math.abs(y - cur.y) > Math.max(2, size * 0.4)) {
+      if (cur && cur.text.trim()) lines.push(cur);
+      cur = { y, text: '', size: 0 };
+    }
+    cur.text += it.str;
+    if (it.str.trim()) cur.size = Math.max(cur.size, size);
+    if (it.hasEOL) {
+      if (cur.text.trim()) lines.push(cur);
+      cur = null;
+    }
+  }
+  if (cur && cur.text.trim()) lines.push(cur);
+  return lines;
 }

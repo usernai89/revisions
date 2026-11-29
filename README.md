@@ -1,115 +1,47 @@
-# Révisions 📚
+# MedStudy de Iss Boly – Licence 3, Semestre 5
 
-Application de révision **hors ligne**, installable sur téléphone (PWA),
-qui planifie automatiquement tes révisions selon la courbe de l'oubli.
-Toutes les données restent sur ton téléphone (IndexedDB).
+Application d’étude médicale **installable sur Android depuis Chrome** (PWA), en français,
+qui fonctionne **hors ligne** et garde toutes les données **sur le téléphone**.
 
-Cahier des charges complet : [docs/cahier-des-charges.md](docs/cahier-des-charges.md)
+**Adresse de l’application :** https://usernai89.github.io/revisions/
+(publiée automatiquement à chaque mise à jour de la branche `main`).
 
-## État d'avancement
+- Guide d’installation sur le Samsung Galaxy A52 : [docs/GUIDE-INSTALLATION.md](docs/GUIDE-INSTALLATION.md)
+- Fonctionnalités terminées et limites : [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md)
 
-- [x] **MVP** : matières, import PDF / texte collé, planification J0 → J1 → J3 (→ J7, J14, J30),
-      écran « Aujourd'hui », lecture guidée avec surlignage, QROC, rappel actif, mode sombre, hors ligne
-- [x] Import Word (.docx) et PowerPoint (.pptx), publication sur GitHub Pages
-- [x] Étapes modifiables dans les réglages (jour + méthode), J7 texte à trous, J14/J30 mélange (flashcards + trous)
-- [x] Temps disponible par jour (semaine / week-end) + répartition de la charge sur les jours suivants
-- [x] Textes à trous et flashcards générés automatiquement
-- [x] Mes propres QCM / QROC (avec énoncé de cas clinique), QCM automatiques à partir des définitions
-- [x] Nouvelle interface « réseau de transport »
-- [x] Statistiques (écran Bilan) : réussite, ponctualité, retards, leçons vues, activité sur 14 jours, rapport par matière
-- [x] Export / import de sauvegarde (fichier .json, rappel au bout de 14 jours)
-- [x] IA facultative (désactivée par défaut) : Claude, OpenAI, Mistral ou tout service compatible OpenAI
+## Les cinq matières et l’emploi du temps
 
-## Lancer l'appli sur ton ordinateur
+| Jour | Programme (séance 20h30 – 00h00) |
+|---|---|
+| Lundi | Sémiologie médicale et chirurgicale (CROCS) |
+| Mardi | Pharmacologie (QCM) |
+| Mercredi | Botanique (QCM) |
+| Jeudi | Immunobiologie (QCM) |
+| Vendredi | Parasitologie–mycologie (QCM) |
+| Samedi | Révisions du lundi au mercredi |
+| Dimanche | Révisions du jeudi et du vendredi + bilan hebdomadaire |
 
-Il faut [Node.js](https://nodejs.org) (version 20 ou plus).
+## Pour développer
+
+Il faut Node.js 20 ou plus.
 
 ```bash
-npm install        # une seule fois : télécharge les outils
-npm run dev        # lance l'appli → ouvre http://localhost:5173
-npm test           # lance les tests automatiques
-npm run build      # fabrique la version finale dans le dossier dist/
-npm run preview    # teste la version finale (avec le mode hors ligne)
+npm install          # une seule fois
+npm run dev          # appli de développement sur http://localhost:5173
+npm test             # tests automatiques (lecture PDF/DOCX/PPTX, génération fidèle au cours)
+npm run build        # version finale dans dist/
+npm run test:e2e     # test de bout en bout dans Chromium (taille Galaxy A52), après npm run build
 ```
 
-## Installer l'appli sur ton téléphone (GitHub Pages)
+## Organisation du code
 
-À faire **une seule fois** sur github.com :
-
-1. **Settings → General → Danger Zone → Change visibility → Public**
-   (seul le code devient visible ; tes cours restent sur ton téléphone).
-2. **Settings → Pages → Build and deployment → Source : « GitHub Actions »**.
-
-Ensuite, chaque modification de la branche `main` publie l'appli automatiquement
-(onglet **Actions** pour suivre). Elle est disponible à l'adresse :
-**https://usernai89.github.io/revisions/**
-
-Sur le téléphone :
-- **Android (Chrome)** : ouvre l'adresse → menu ⋮ → **Installer l'application**.
-- **iPhone (Safari)** : ouvre l'adresse → bouton Partager → **Sur l'écran d'accueil**.
-
-L'appli fonctionne ensuite hors ligne. Elle se met à jour toute seule quand tu as du réseau.
-
-## L'interface
-
-L'appli reprend le langage visuel des transports (on révise souvent dans le métro) :
-- chaque **matière** est une **ligne** de couleur, avec sa pastille ;
-- chaque **leçon** suit un **trajet** J0 → J1 → J3 → J7 → J14 → J30 ;
-- l'écran **Aujourd'hui** est un **tableau des départs** ; la jauge compte le temps par quart d'heure.
-
-Polices incluses (fonctionnent hors ligne) : Nunito (titres et texte, lettres arrondies),
-JetBrains Mono (horaires).
-
-## Sauvegarder ses données
-
-Tout est stocké sur le téléphone. **Réglages → Sauvegarde → Exporter** crée un fichier
-`revisions-sauvegarde-AAAA-MM-JJ.json` : sur téléphone, le menu de partage s'ouvre
-(enregistre-le dans Fichiers, Drive, ou envoie-le-toi par mail) ; sur ordinateur, il est
-téléchargé. **Importer** remplace toutes les données actuelles par celles du fichier.
-L'écran « Aujourd'hui » te le rappelle si ta dernière sauvegarde date de plus de 14 jours.
-
-## IA (facultative)
-
-Désactivée par défaut : l'appli fonctionne entièrement sans. Pour l'activer :
-**Réglages → IA → Activée**, choisis le fournisseur, colle **ta** clé API, puis **Tester**.
-Un bouton « Générer N questions avec l'IA » apparaît alors sur chaque leçon.
-
-| Fournisseur | Ce qu'il faut |
+| Dossier / fichier | Rôle |
 |---|---|
-| Claude (Anthropic) | une clé (console.anthropic.com) ; modèle par défaut `claude-opus-5-5` |
-| OpenAI | une clé (platform.openai.com) + le nom du modèle |
-| Mistral | une clé (console.mistral.ai) + le nom du modèle |
-| Autre, compatible OpenAI | l'adresse de l'API (ex. OpenRouter, Groq, ou Ollama en local `http://localhost:11434/v1`) + le modèle |
-
-- Le texte de la leçon est envoyé au fournisseur à chaque génération ; il la facture selon ses tarifs.
-- La clé reste sur le téléphone et **n'est jamais incluse dans les sauvegardes**.
-- Les questions de l'IA (étiquette « IA ») se modifient ou se suppriment comme les autres.
-- Pour ajouter un fournisseur : un module avec une fonction `generate()` dans `src/ai/`, déclaré dans `PROVIDERS` (`src/ai/index.js`).
-
-## Comment ça marche (en bref)
-
-| Fichier | Rôle |
-|---|---|
-| `src/main.js` | Démarrage + navigation entre écrans |
-| `src/db.js` | Base de données locale (matières, leçons, révisions, questions) |
-| `src/settings.js` | Réglages (intervalles, méthodes, thème) |
-| `src/scheduler.js` | ★ Planification : dates, priorités, report des révisions ratées |
-| `src/ai/` | IA facultative : `prompt.js` (consigne + vérification), `anthropic.js` (Claude), `openaiCompatible.js` (OpenAI, Mistral…), `index.js` (choix du fournisseur) |
-| `src/backup.js` | Export / import de toutes les données dans un fichier .json |
-| `src/stats.js` | Calcul des statistiques (réussite, ponctualité, retards, activité) |
-| `src/text.js` | Nettoyage et découpage du texte des cours |
-| `src/import/` | Extraction du texte : `pdf.js`, `docx.js` (Word), `pptx.js` (PowerPoint), `index.js` choisit le bon |
-| `src/generators/local.js` | Génération des questions sans IA (définitions, listes) |
-| `src/generators/cloze.js` | Génération des textes à trous (choix des mots-clés) |
-| `src/generators/qcm.js` | Choix QCM ou QROC, QCM automatiques, correction des QCM |
-| `src/methods/` | Une méthode par fichier : lecture, QROC, rappel actif, texte à trous, flashcards, mélange |
-| `src/screens/` | Un écran par fichier |
-| `tests/` | Tests automatiques |
-
-**Règle de planification** : chaque leçon n'a qu'une révision « à faire » à la fois.
-Quand tu la termines, la suivante est calculée **à partir du jour où tu as vraiment révisé**.
-Une révision ratée reste donc en tête de liste (« en retard ») sans décaler tout le reste.
-
-**Temps par jour** : chaque révision a une durée estimée. L'écran « Aujourd'hui » prend les
-révisions par ordre de priorité tant qu'elles rentrent dans ton temps du jour ; le reste est
-reporté au lendemain (en tête de liste). La section « Prochains jours » montre la charge prévue.
+| `src/import/` | Lecture des fichiers : `pdf.js` (page par page, titres repérés par la taille de police), `docx.js` (parties par titre), `pptx.js` (diapositive par diapositive + notes) |
+| `src/analyze/analyze.js` | Lisibilité, titre, matière probable, objectifs pédagogiques, notions |
+| `src/analyze/generate.js` | Flashcards, QCM et CROCS **construits uniquement à partir du texte du cours**, avec page/diapositive |
+| `src/ai/` | IA facultative (Claude, clé personnelle) + vérification : toute question dont la citation n’est pas dans le cours est rejetée |
+| `src/core/` | Base de données locale (IndexedDB), matières et emploi du temps, répétition espacée, révisions programmées, rappels, sauvegarde |
+| `src/sw.js` | Service worker : hors ligne + notifications Android |
+| `src/screens/` | Une page par fichier (accueil, matières, cours, import, calendrier, flashcards, QCM, CROCS, objectifs, notifications, réglages) |
+| `tests/` | Tests automatiques et fichiers de cours d’exemple |
