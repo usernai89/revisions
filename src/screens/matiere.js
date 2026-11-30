@@ -2,9 +2,10 @@
 import { db, listSubtopics, addSubtopic, renameSubtopic, deleteSubtopic } from '../core/db.js';
 import { subjectById, daysLabel } from '../core/subjects.js';
 import { itemStats, revisionsOverview } from '../core/planning.js';
-import { isMastered, needsReview, statusLabel } from '../core/srs.js';
-import { longDate, todayStr } from '../core/dates.js';
-import { icon, esc, bar, segBar, empty, plural, queryParams, toast, confirmDialog, promptDialog } from '../ui.js';
+import { isMastered, needsReview, statusLabel, isDue } from '../core/srs.js';
+import { longDate, todayStr, addDays } from '../core/dates.js';
+import { icon, esc, bar, ecg, vital, empty, plural, queryParams, toast, confirmDialog, promptDialog } from '../ui.js';
+import { subjectBeats } from './matieres.js';
 import { pickItems } from './session.js';
 
 const TABS = [['cours', 'Cours'], ['objectifs', 'Objectifs'], ['flashcards', 'Flashcards'], ['exercices', 'Exercices'],
@@ -98,7 +99,7 @@ export async function render(app, id) {
       <div class="card"><h3>Notions importantes des cours (${notions.length})</h3>${notions.length ? `<ul class="small">${notions.slice(0, 120).map((n) => `<li>${esc(n.text)} <span class="src">${esc(n.loc)}</span></li>`).join('')}</ul>` : '<p class="muted small">Aucune notion repérée.</p>'}</div>`;
   }
 
-  // ---------- En-tête : matière, ou sous-matière choisie ----------
+  // ---------- En-tête « moniteur » : matière, ou sous-matière choisie ----------
   const inSub = Boolean(sous);
   const subTitle = current ? current.name : sous === 'aucune' ? 'Sans sous-matière' : null;
   const reviewScope = { matiere: id, ...(current ? { sous: String(current.id) } : {}) };
@@ -110,43 +111,64 @@ export async function render(app, id) {
     pickItems(exType, { ...reviewScope, mode: 'revision', limitNew: s.mode === 'crocs' ? 15 : 10 }),
   ]) : [[], []];
   const nCards = items.filter((i) => i.type === 'flashcard').length;
-  const what = inSub ? 'cette sous-matière' : 'cette matière';
-  const reviewBtn = !canReview ? ''
-    : dueCards.length ? `<a class="btn dark block big" href="#/flashcards?${scopeQ}&mode=revision">${icon('cards')} Réviser ${what} · ${dueCards.length} carte${dueCards.length > 1 ? 's' : ''}</a>`
-    : nCards ? `<a class="btn dark block big" href="#/flashcards?${scopeQ}&mode=tout">${icon('cards')} Tout est à jour · revoir les ${nCards} cartes</a>`
-    : `<a class="btn dark block big" href="#/importer?${scopeQ}">${icon('upload')} Importer un cours pour commencer</a>`;
+  const startBtn = !canReview ? ''
+    : dueCards.length ? `<a class="btn start block" href="#/flashcards?${scopeQ}&mode=revision">${icon('play')} Démarrer la révision · ${plural(dueCards.length, 'carte')}</a>`
+    : nCards ? `<a class="btn start block" href="#/flashcards?${scopeQ}&mode=tout">${icon('play')} Tout est à jour · revoir les ${nCards} cartes</a>`
+    : `<a class="btn start block" href="#/importer?${scopeQ}">${icon('upload')} Importer un cours pour commencer</a>`;
   const exHref = s.mode === 'crocs' ? `#/crocs?mode=revision${current ? `&sous=${current.id}` : ''}` : `#/qcm?${scopeQ}&mode=revision`;
-  const subCount = (t) => allCourses.filter((c) => c.subtopicId === t.id).length;
+
+  // Constantes : maîtrise, questions à revoir aujourd'hui, jours travaillés sur 7.
+  const from = addDays(todayStr(), -6);
+  const daysWorked = new Set(attempts.filter((a) => a.date >= from).map((a) => a.date)).size;
+  const toReview = items.filter((i) => !i.noAnswer && i.srs?.seen > 0 && isDue(i.srs)).length;
+
+  // Tracé : une sous-matière par battement (vue matière), un cours par battement (vue sous-matière).
+  let beats; let legend;
+  if (!inSub) {
+    ({ beats } = subjectBeats(s, allCourses, allItems, subtopics, true));
+    legend = subtopics.length ? 'Chaque battement est une sous-matière : plus il est ample, plus elle est maîtrisée. Touche un battement pour l’ouvrir.' : 'Plus le battement est ample, plus la matière est maîtrisée.';
+  } else {
+    beats = [...courses].reverse().map((c) => {
+      const p = itemStats(items.filter((i) => i.courseId === c.id)).percent;
+      return { value: p / 100, label: c.title, title: `${c.title} : ${p} % maîtrisé`, href: `#/cours/${c.id}` };
+    });
+    legend = courses.length ? 'Chaque battement est un cours : plus il est ample, plus il est maîtrisé. Touche un battement pour ouvrir le cours.' : 'Aucun cours ici pour l’instant.';
+  }
+
+  const leadRow = (href, name, cs, stt, extraCls = '') => `<a class="lead ${extraCls}" href="${href}">
+      <span class="lead-tile ecg-paper">${ecg([{ value: stt.percent / 100 }], { width: 64, height: 40, labels: false, animate: false })}</span>
+      <span class="grow"><b>${esc(name)}</b><small>${plural(cs, 'cours', 'cours')} · ${plural(stt.total, 'exercice')}</small></span>
+      <span class="lead-pct">${stt.percent}<i>%</i></span>${icon('chevron')}</a>`;
   const subStats = (pred) => {
     const cs = new Set(allCourses.filter(pred).map((c) => c.id));
     return itemStats(allItems.filter((i) => cs.has(i.courseId) || (!i.courseId && pred({ subtopicId: i.subtopicId }))));
   };
-  const subCard = (href, name, nCourses, stt, extraCls = '') => `<a class="sub-card ${extraCls}" style="--c:${s.color}" href="${href}">
-      <span class="grow"><b>${esc(name)}</b><span class="muted small">${nCourses} cours${stt.total ? ` · ${stt.percent} % maîtrisé` : ''}</span>${segBar(stt, s.deep)}</span>${icon('chevron')}</a>`;
-  const noneCount = allCourses.filter((c) => !c.subtopicId || !subName(c.subtopicId)).length;
+  const loose = (c) => !c.subtopicId || !subName(c.subtopicId);
+  const noneCount = allCourses.filter(loose).length;
 
   const head = `
     <header class="page-head"><a class="icon-btn" href="${inSub ? `#/matiere/${id}` : '#/matieres'}" aria-label="Retour">${icon('back')}</a>
-      <div class="ph-text"><p class="muted small" style="margin:0">${inSub ? esc(s.name) : 'Licence 3 · Semestre 5'}</p></div></header>
-    <section class="mhead" style="--bg:${s.deep}">
-      <div class="mhead-top"><span class="book-icon">${icon(s.icon)}</span>
+      <div class="ph-text"><p class="muted small" style="margin:0">${inSub ? esc(s.name) : 'Mes matières'}</p></div></header>
+    <section class="monitor ecg-paper" style="--c:${s.deep}">
+      <div class="monitor-top"><span class="strip-ico">${icon(s.icon)}</span>
         <div class="grow"><span class="eyebrow">${inSub ? 'Sous-matière' : `Matière · ${esc(daysLabel(id))}`}</span>
           <h1>${esc(subTitle || s.name)}</h1>
-          <p>${plural(courses.length, 'cours', 'cours')}${!inSub && subtopics.length ? ` · ${plural(subtopics.length, 'sous-matière')}` : ''} · ${st.percent} % maîtrisé</p></div></div>
-      <span class="goldbar"><span style="width:${st.percent}%"></span></span>
+          <p class="small muted" style="margin:2px 0 0">${plural(courses.length, 'cours', 'cours')}${!inSub && subtopics.length ? ` · ${plural(subtopics.length, 'sous-matière')}` : ''}</p></div></div>
+      <div class="vitals">${vital('Maîtrise', st.percent, '%')}${vital('À revoir', toReview)}${vital('Régularité', daysWorked, '/7 j')}</div>
+      <div class="ecg-wrap">${ecg(beats, { title: `Tracé de progression : ${st.percent} % maîtrisé` })}</div>
+      <p class="legend">${legend}</p>
     </section>
-    ${reviewBtn}
+    <div style="--c:${s.deep};--c2:${s.color}">${startBtn}</div>
     <div class="grid2" style="margin:10px 0 22px">
       ${canReview ? `<a class="btn soft" href="${exHref}">${icon(s.mode === 'crocs' ? 'croc' : 'quiz')} ${s.mode === 'crocs' ? 'CROCS' : 'QCM'} · ${dueEx.length}</a>` : '<span></span>'}
       <a class="btn soft" href="#/importer?matiere=${id}${current ? `&sous=${current.id}` : ''}">${icon('upload')} Importer${current ? ' ici' : ''}</a>
     </div>
     ${current && !current.builtin ? `<div class="row" style="margin:-12px 0 18px"><button class="btn sm soft" id="renSub">${icon('edit')} Renommer</button><button class="btn sm ghost" id="delSub" style="color:var(--danger)">${icon('trash')} Supprimer</button></div>` : ''}
-    ${inSub ? '' : `<section><div class="sec-head"><h2>Sous-matières</h2><span class="muted">${subtopics.length}</span></div>
-      <div class="stack">
-        ${subtopics.map((t) => subCard(`#/matiere/${id}?sous=${t.id}`, t.name, subCount(t), subStats((c) => c.subtopicId === t.id))).join('')}
-        ${subtopics.length && noneCount ? subCard(`#/matiere/${id}?sous=aucune`, 'Sans sous-matière', noneCount, subStats((c) => !c.subtopicId || !subName(c.subtopicId)), 'none') : ''}
-        <button class="sub-card add" id="addSub">${icon('plus')}<span class="grow"><b>Ajouter une sous-matière</b><span class="muted small">Pour ranger tes cours (ex. : neurologique, digestive…)</span></span></button>
-      </div></section>`}
+    ${inSub ? '' : `<section style="--c:${s.deep}"><div class="sec-head"><h2>Sous-matières</h2><button class="btn sm ghost" id="addSub">${icon('plus')} Ajouter</button></div>
+      ${subtopics.map((t) => leadRow(`#/matiere/${id}?sous=${t.id}`, t.name, allCourses.filter((c) => c.subtopicId === t.id).length, subStats((c) => c.subtopicId === t.id))).join('')}
+      ${subtopics.length && noneCount ? leadRow(`#/matiere/${id}?sous=aucune`, 'Sans sous-matière', noneCount, subStats(loose), 'none') : ''}
+      ${!subtopics.length ? '<p class="small muted">Aucune sous-matière : touche « Ajouter » pour en créer.</p>' : ''}
+    </section>`}
     <section><div class="sec-head"><h2>${inSub ? 'Contenu' : 'Toute la matière'}</h2></div>`;
 
   app.innerHTML = `${head}

@@ -33,6 +33,7 @@ const P = {
   download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   stethoscope: '<path d="M5 3v5a4.5 4.5 0 0 0 9 0V3"/><path d="M4 3h2M13 3h2"/><path d="M9.5 12.5V15a5 5 0 0 0 10 0v-2"/><circle cx="19.5" cy="11" r="2"/>',
   pill: '<path d="M10.5 3.5a4.95 4.95 0 0 1 7 7l-7 7a4.95 4.95 0 0 1-7-7z"/><path d="m7 7 7 7"/>',
   drop: '<path d="M12 2.8c3.6 4.3 6.2 7.7 6.2 11.2a6.2 6.2 0 0 1-12.4 0c0-3.5 2.6-6.9 6.2-11.2z"/><path d="M9.3 14.6a2.8 2.8 0 0 0 2.4 2.6"/>',
@@ -98,14 +99,48 @@ export function ring(percent, size = 56, color = 'var(--primary)') {
 }
 
 /**
- * Barre de progression en trois parties : maîtrisé (plein), en cours (hachuré), pas encore vu (vide).
- * st = { total, mastered, seen } (voir itemStats).
+ * Tracé « électrocardiogramme » : un battement (onde P, complexe QRS, onde T) par élément.
+ * Plus la valeur est élevée (0 → 1 : part maîtrisée), plus le battement est ample.
+ * Un élément pas encore travaillé garde un petit rythme régulier (jamais de ligne plate).
+ * beats : [{ value, label?, href?, title? }]
  */
-export function segBar(st, color = 'var(--primary)') {
-  const pct = (n) => (st.total ? Math.round((n / st.total) * 1000) / 10 : 0);
-  const m = pct(st.mastered);
-  const s = pct(Math.max(0, st.seen - st.mastered));
-  return `<div class="segbar" role="img" aria-label="${Math.round(m)} % maîtrisé, ${Math.round(s)} % en cours"><span class="seg-m" style="width:${m}%;background:${color}"></span><span class="seg-s" style="width:${s}%;--c:${color}"></span></div>`;
+export function ecg(beats, { width = 360, height = 84, labels = true, animate = true, title = '' } = {}) {
+  const list = beats.length ? beats : [{ value: 0 }, { value: 0 }, { value: 0 }];
+  const n = list.length;
+  const showLabels = labels && list.some((b) => b.label);
+  const H = height - (showLabels ? 16 : 2);
+  const y0 = H * 0.64; // ligne de base
+  const top = 4;
+  const w = Math.min(width / n, 110); // largeur d'un battement
+  const x0 = (width - n * w) / 2; // tracé centré, ligne de base de part et d'autre
+  const maxChars = Math.floor(w / 6.4);
+  const f = (v) => Math.round(v * 10) / 10;
+  let d = `M0 ${f(y0)} L${f(x0)} ${f(y0)}`;
+  const extra = [];
+  list.forEach((b, i) => {
+    const a = Math.max(0, Math.min(1, Number(b.value) || 0));
+    const X = (t) => f(x0 + i * w + t * w);
+    const R = (y0 - top) * (0.32 + 0.68 * a); // amplitude de l'onde R
+    d += ` L${X(0.12)} ${f(y0)} Q${X(0.19)} ${f(y0 - 0.15 * H)} ${X(0.26)} ${f(y0)} L${X(0.31)} ${f(y0)}`
+      + ` L${X(0.35)} ${f(y0 + 0.07 * H)} L${X(0.41)} ${f(y0 - R)} L${X(0.47)} ${f(y0 + 0.15 * H)} L${X(0.51)} ${f(y0)}`
+      + ` L${X(0.58)} ${f(y0)} Q${X(0.68)} ${f(y0 - (0.2 + 0.1 * a) * H)} ${X(0.78)} ${f(y0)} L${X(1)} ${f(y0)}`;
+    if (showLabels && b.label && maxChars >= 4) {
+      const t = String(b.label).toUpperCase();
+      const lab = t.length > maxChars ? `${t.slice(0, maxChars - 1)}…` : t;
+      extra.push(`<text class="lbl" x="${X(0.41)}" y="${height - 3}" text-anchor="middle">${esc(lab)}</text>`);
+    }
+    if (b.href) {
+      extra.push(`<a href="${b.href}" aria-label="${esc(b.title || b.label || '')}"><rect x="${f(x0 + i * w)}" y="0" width="${f(w)}" height="${height}" rx="6" fill="transparent"/></a>`);
+    }
+  });
+  d += ` L${width} ${f(y0)}`;
+  return `<svg class="ecg${animate ? ' draw' : ''}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}">
+    <path class="glow" d="${d}"/><path class="trace" d="${d}" pathLength="1"/>${extra.join('')}</svg>`;
+}
+
+/** Une « constante » de moniteur : libellé + valeur (+ unité). */
+export function vital(label, value, unit = '') {
+  return `<div class="vital"><small>${esc(label)}</small><b>${value}${unit ? `<i>${esc(unit)}</i>` : ''}</b></div>`;
 }
 
 export function bar(percent, color = 'var(--primary)') {

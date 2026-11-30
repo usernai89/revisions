@@ -7,6 +7,7 @@ export function newSrs(today = todayStr()) {
 }
 
 export function applyGrade(srs, grade, today = todayStr()) {
+  const alreadyToday = srs?.lastReview === today; // déjà révisée aujourd'hui ?
   const s = { ...newSrs(today), ...srs };
   s.seen += 1;
   s.lastGrade = grade;
@@ -19,6 +20,9 @@ export function applyGrade(srs, grade, today = todayStr()) {
   } else if (grade === 1) {
     s.interval = Math.max(1, Math.round((s.interval || 1) * 1.2));
     s.ease = Math.max(1.3, s.ease - 0.15);
+  } else if (alreadyToday && s.reps > 0) {
+    // Deuxième réussite le même jour : elle ne compte pas comme une étape de plus.
+    // La maîtrise exige des réussites ESPACÉES (on garde l'intervalle déjà prévu).
   } else {
     s.reps += 1;
     if (s.reps === 1) s.interval = 3;
