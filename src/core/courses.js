@@ -19,7 +19,7 @@ export async function analyzeFile(file, onProgress) {
  * Étape 2 : enregistrer le cours dans la matière choisie.
  * Les exercices sont générés selon la matière : CROCS (sémiologie) ou QCM (autres).
  */
-export async function saveCourse(analysis, { title, subjectId }) {
+export async function saveCourse(analysis, { title, subjectId, subtopicId = null }) {
   const subject = subjectById(subjectId);
   if (!subject) throw new Error('Choisis une matière.');
   const now = Date.now();
@@ -29,7 +29,7 @@ export async function saveCourse(analysis, { title, subjectId }) {
 
   const courseId = await db.transaction('rw', db.courses, db.files, db.items, async () => {
     const id = await db.courses.add({
-      title: title.trim() || analysis.title, subjectId, fileName: analysis.file.name, fileType: analysis.kind,
+      title: title.trim() || analysis.title, subjectId, subtopicId: subtopicId || null, fileName: analysis.file.name, fileType: analysis.kind,
       fileSize: analysis.file.size, pageCount: analysis.pageCount ?? analysis.segments.length,
       segments: analysis.segments, objectives: gen.objectives, notions: gen.notions,
       report: gen.report, readable: analysis.readable.ok, status: 'importe', studiedAt: null, createdAt: now,
@@ -58,7 +58,7 @@ export async function moveCourse(courseId, subjectId) {
     await db.revisions.where('courseId').equals(courseId).modify({ subjectId });
     await db.attempts.where('courseId').equals(courseId).modify({ subjectId });
     await db.quizzes.where('courseId').equals(courseId).modify({ subjectId });
-    const update = { subjectId };
+    const update = { subjectId, subtopicId: null }; // les sous-matières sont propres à chaque matière
     if (gen) {
       Object.assign(update, { objectives: gen.objectives, notions: gen.notions, report: gen.report });
       const now = Date.now();

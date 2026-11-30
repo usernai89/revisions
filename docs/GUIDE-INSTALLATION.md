@@ -26,6 +26,17 @@ Durée : 2 minutes. Il faut Internet uniquement pour la première installation.
 3. Vérifie le titre et la matière proposés, puis **Enregistrer le cours**.
 4. Quand tu as appris le cours : sur sa page, **« J’ai étudié ce cours aujourd’hui »** pour programmer les révisions (J+1, J+3, J+7, J+14, J+30).
 
+## 4 bis. Les sous-matières
+Les sous-matières de ton programme sont déjà créées : Pharmacologie et Botanique ; Hématologie, Immunologie et Biochimie ;
+Parasitologie et Mycologie. À l’import, MedStudy propose la sous-matière qui correspond au cours : vérifie-la avant d’enregistrer.
+Pour en ajouter d’autres (par exemple en sémiologie) :
+1. Onglet **Matières** → touche une matière.
+2. En haut, à côté de **Sous-matières**, touche **« + Ajouter »**, écris le nom, puis **Enregistrer**.
+3. Pour importer directement dans une sous-matière : touche-la, puis **« Importer un cours dans … »**.
+   Tu peux aussi la choisir (ou en créer une nouvelle) au moment de l’import, ou plus tard sur la page du cours (rubrique Gestion).
+4. Touche une sous-matière pour ne voir que ses cours, ses flashcards et ses exercices. **Renommer** et **Supprimer** apparaissent quand elle est sélectionnée
+   (supprimer une sous-matière ne supprime pas ses cours : ils restent dans la matière).
+
 ## 5. Sauvegarder (conseillé une fois par semaine)
 Réglages (roue dentée) → **Sauvegarder** → enregistre le fichier dans Drive ou Fichiers.
 En cas de changement de téléphone : installe MedStudy, puis Réglages → **Restaurer**.

@@ -9,15 +9,24 @@ qui fonctionne **hors ligne** et garde toutes les données **sur le téléphone*
 - Guide d’installation sur le Samsung Galaxy A52 : [docs/GUIDE-INSTALLATION.md](docs/GUIDE-INSTALLATION.md)
 - Fonctionnalités terminées et limites : [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md)
 
-## Les cinq matières et l’emploi du temps
+## Les matières, sous-matières et l’emploi du temps
+
+| Matière | Sous-matières | Exercices |
+|---|---|---|
+| Sémiologie médicale et chirurgicale | (les tiennes, si tu en crées) | CROCS |
+| Pharmacologie–Botanique | Pharmacologie, Botanique | QCM |
+| Hémato–Immuno–Biochimie | Hématologie, Immunologie, Biochimie | QCM |
+| Parasitologie–Mycologie | Parasitologie, Mycologie | QCM |
+
+Tu peux ajouter tes propres sous-matières dans chaque matière.
 
 | Jour | Programme (séance 20h30 – 00h00) |
 |---|---|
-| Lundi | Sémiologie médicale et chirurgicale (CROCS) |
-| Mardi | Pharmacologie (QCM) |
-| Mercredi | Botanique (QCM) |
-| Jeudi | Immunobiologie (QCM) |
-| Vendredi | Parasitologie–mycologie (QCM) |
+| Lundi | Sémiologie médicale et chirurgicale |
+| Mardi | Pharmacologie (Pharmacologie–Botanique) |
+| Mercredi | Botanique (Pharmacologie–Botanique) |
+| Jeudi | Hémato–Immuno–Biochimie |
+| Vendredi | Parasitologie–Mycologie |
 | Samedi | Révisions du lundi au mercredi |
 | Dimanche | Révisions du jeudi et du vendredi + bilan hebdomadaire |
 

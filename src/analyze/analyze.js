@@ -40,23 +40,35 @@ export function detectTitle(segments, fileName) {
   return { title: titleFromFileName(fileName), from: 'fichier' };
 }
 
-/** Matière la plus probable, d'après des mots-clés présents dans le texte. */
+/**
+ * Matière (et sous-matière) la plus probable, d'après des mots-clés présents dans le texte.
+ * Renvoie { id, subtopic, confidence: 'sure'|'incertaine'|'aucune', scores }.
+ */
 export function detectSubject(segments, title = '') {
   const text = ` ${normalize(`${title} ${title} ${segments.flatMap((s) => s.lines.map((l) => l.text)).join(' ')}`)} `;
-  const scores = SUBJECTS.map((s) => {
+  const normTitle = normalize(title);
+  const scoreOf = (keywords, name) => {
     let score = 0;
-    for (const k of s.keywords) {
-      const re = new RegExp(`\\b${normalize(k)}s?\\b`, 'g');
-      score += Math.min(8, (text.match(re) || []).length);
-    }
-    if (normalize(title).includes(normalize(s.short).split(' ')[0])) score += 10;
-    return { id: s.id, score };
-  }).sort((a, b) => b.score - a.score);
-  const [a, b] = scores;
+    for (const k of keywords) score += Math.min(8, (text.match(new RegExp(`\\b${normalize(k)}s?\\b`, 'g')) || []).length);
+    if (name && normTitle.includes(normalize(name).split(' ')[0])) score += 10;
+    return score;
+  };
+  // Une « unité » = une sous-matière, ou la matière elle-même si elle n'en a pas.
+  const units = SUBJECTS.flatMap((s) => (s.subtopics.length
+    ? s.subtopics.map((t) => ({ id: s.id, subtopic: t.name, score: scoreOf(t.keywords, t.name) }))
+    : [{ id: s.id, subtopic: null, score: scoreOf(s.keywords, s.short) }]))
+    .sort((a, b) => b.score - a.score);
+  const scores = SUBJECTS.map((s) => ({ id: s.id, score: units.filter((u) => u.id === s.id).reduce((n, u) => n + u.score, 0) }))
+    .sort((a, b) => b.score - a.score);
+  const [a] = units;
+  const rival = units.find((u) => u.id !== a.id) ?? { score: 0 };
   let confidence = 'aucune';
-  if (a.score >= 4 && a.score >= b.score * 1.8) confidence = 'sure';
+  if (a.score >= 4 && a.score >= rival.score * 1.8) confidence = 'sure';
   else if (a.score >= 2) confidence = 'incertaine';
-  return { id: a.score ? a.id : null, confidence, scores };
+  // Sous-matière proposée seulement si elle se distingue des autres sous-matières de la même matière.
+  const sibling = units.find((u) => u.id === a.id && u !== a) ?? { score: 0 };
+  const subtopic = a.subtopic && a.score >= 3 && a.score >= sibling.score * 1.5 ? a.subtopic : null;
+  return { id: a.score ? a.id : null, subtopic, confidence, scores };
 }
 
 const OBJ_HEAD = /^(?:les\s+)?objectifs?(?:\s+(?:p[ée]dagogiques?|sp[ée]cifiques?|g[ée]n[ée]raux|g[ée]n[ée]ral|du cours|de la le[çc]on|d['’]apprentissage|d['’]enseignement|interm[ée]diaires?))*\s*:?\s*$/i;

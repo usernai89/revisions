@@ -1,7 +1,7 @@
 // Calendrier : emploi du temps hebdomadaire et révisions (passées, du jour, à venir).
 import { db } from '../core/db.js';
 import { todayStr, addDays, weekStart, parseDateStr, longDate, relativeDay, DAY_NAMES } from '../core/dates.js';
-import { dayPlan, subjectById, SESSION, SUBJECTS } from '../core/subjects.js';
+import { dayPlan, subjectById, SESSION, WEEK } from '../core/subjects.js';
 import { revisionsOverview, completeRevision } from '../core/planning.js';
 import { icon, esc, pageHeader, queryParams, toast } from '../ui.js';
 
@@ -53,8 +53,9 @@ export async function render(app) {
 
     <section><div class="sec-head"><h2>Emploi du temps hebdomadaire</h2></div>
       <div class="card"><ul class="list">${[1, 2, 3, 4, 5, 6, 0].map((dow) => {
-        const s = SUBJECTS.find((x) => x.day === dow);
-        const label = s ? s.name : dow === 6 ? 'Révisions : lundi → mercredi' : 'Révisions : jeudi → vendredi + bilan';
+        const w = WEEK[dow];
+        const s = w && subjectById(w.subject);
+        const label = w ? (w.sous ? `${w.label} (${s.name})` : w.label) : dow === 6 ? 'Révisions : lundi → mercredi' : 'Révisions : jeudi → vendredi + bilan';
         return `<li class="list-item small"><b style="width:80px">${DAY_NAMES[dow]}</b><span class="grow">${esc(label)}</span>${s ? `<span class="dot" style="background:${s.color}"></span>` : ''}</li>`;
       }).join('')}</ul></div></section>`;
 

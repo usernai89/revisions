@@ -1,5 +1,5 @@
 // Accueil : tableau de bord du jour.
-import { db, getSetting } from '../core/db.js';
+import { db, getSetting, listSubtopics } from '../core/db.js';
 import { todayStr, longDate, relativeDay } from '../core/dates.js';
 import { dayPlan, nextSessions, subjectById, SESSION } from '../core/subjects.js';
 import { buildReminders, revisionsOverview, goalStats, subjectProgress, dueItems, completeRevision } from '../core/planning.js';
@@ -26,7 +26,9 @@ export async function render(app) {
   const todaysRevs = [...rev.overdue, ...rev.today];
   const revCourses = await Promise.all(todaysRevs.map((r) => db.courses.get(r.courseId)));
 
-  const startHref = plan.kind === 'etude' ? `#/matiere/${scope[0]}` : `#/flashcards?mode=revision${subjParam}`;
+  const daySub = plan.sous ? (await listSubtopics(scope[0])).find((t) => t.name === plan.sous) : null;
+  const sousQ = daySub ? `sous=${daySub.id}` : '';
+  const startHref = plan.kind === 'etude' ? `#/matiere/${scope[0]}${sousQ ? `?${sousQ}` : ''}` : `#/flashcards?mode=revision${subjParam}`;
 
   app.innerHTML = `
   <section class="hero">
@@ -34,12 +36,12 @@ export async function render(app) {
     <h1>${greet}, ${esc(name)}</h1>
     <div class="today-subject">
       <span class="small">${plan.kind === 'etude' ? 'Matière du jour' : 'Programme du jour'}</span>
-      <b>${esc(plan.kind === 'etude' ? plan.label : plan.label)}</b>
+      <b>${esc(plan.label)}</b>${plan.sous ? `<span class="small">${esc(subjectById(scope[0]).name)}</span><br>` : ''}
       <span class="small">${icon('clock')} Séance ${SESSION.label}${inSession ? ' · <b style="display:inline;font-family:inherit">en cours</b>' : ''}</span>
     </div>
     <div class="row" style="margin-top:12px">
       <a class="btn" style="background:var(--surface);color:var(--primary);border:0" href="${startHref}">${icon('star')} Commencer la séance</a>
-      <a class="btn" style="background:transparent;color:inherit;border-color:currentColor" href="#/importer${plan.kind === 'etude' ? `?matiere=${scope[0]}` : ''}">${icon('upload')} Importer</a>
+      <a class="btn" style="background:transparent;color:inherit;border-color:currentColor" href="#/importer${plan.kind === 'etude' ? `?matiere=${scope[0]}${sousQ ? `&${sousQ}` : ''}` : ''}">${icon('upload')} Importer</a>
     </div>
   </section>
 

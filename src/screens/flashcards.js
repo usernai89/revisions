@@ -4,7 +4,7 @@ import { SUBJECTS, subjectById } from '../core/subjects.js';
 import { itemStats, gradeItem } from '../core/planning.js';
 import { addItems } from '../core/courses.js';
 import { icon, esc, pageHeader, queryParams, toast, empty, sourceTag, plural } from '../ui.js';
-import { pickItems, scopeLabel } from './session.js';
+import { pickItems, scopeLabel, groupedCourseLinks } from './session.js';
 
 export async function render(app) {
   const q = queryParams();
@@ -14,7 +14,7 @@ export async function render(app) {
 }
 
 async function renderHome(app) {
-  const [items, courses] = await Promise.all([db.items.where('type').equals('flashcard').toArray(), db.courses.toArray()]);
+  const [items, courses, subtopics] = await Promise.all([db.items.where('type').equals('flashcard').toArray(), db.courses.toArray(), db.subtopics.toArray()]);
   app.innerHTML = `${pageHeader('Flashcards', { sub: 'Recto : question · Verso : réponse du cours' })}
     <div class="row" style="margin-bottom:14px"><a class="btn primary grow" href="#/flashcards?mode=revision">${icon('cards')} Réviser les cartes du jour</a>
     <a class="btn soft" href="#/flashcards?creer=1">${icon('plus')} Créer</a></div>
@@ -25,10 +25,11 @@ async function renderHome(app) {
       return `<div class="card" style="border-left:5px solid ${s.color}">
         <div class="row between"><b>${esc(s.name)}</b><span class="small muted">${st.total} cartes · ${st.due} du jour</span></div>
         ${st.total ? `<div class="row" style="margin-top:10px"><a class="btn sm primary" href="#/flashcards?matiere=${s.id}&mode=revision">Réviser</a><a class="btn sm soft" href="#/flashcards?matiere=${s.id}&mode=tout">Toutes</a>${st.toReview ? `<a class="btn sm warn" href="#/flashcards?matiere=${s.id}&mode=arevoir">${st.toReview} à revoir</a>` : ''}</div>
-        <details style="margin-top:6px"><summary class="small">Par cours</summary><ul class="list">${cs.map((c) => {
-          const n = list.filter((i) => i.courseId === c.id).length;
-          return n ? `<li><a class="list-item small" href="#/flashcards?cours=${c.id}&mode=tout"><span class="grow">${esc(c.title)}</span><span class="muted">${n}</span>${icon('chevron')}</a></li>` : '';
-        }).join('')}${list.some((i) => !i.courseId) ? `<li class="list-item small muted">${plural(list.filter((i) => !i.courseId).length, 'carte personnelle', 'cartes personnelles')} (sans cours)</li>` : ''}</ul></details>` : '<p class="small muted">Aucune carte : importe un cours ou crée une carte.</p>'}
+        <details style="margin-top:6px"><summary class="small">Par sous-matière et par cours</summary><ul class="list">${groupedCourseLinks({
+          courses: cs, subtopics: subtopics.filter((t) => t.subjectId === s.id), esc, icon,
+          count: (cid) => list.filter((i) => i.courseId === cid).length,
+          hrefSous: (tid) => `#/flashcards?sous=${tid}&mode=tout`, hrefCourse: (cid) => `#/flashcards?cours=${cid}&mode=tout`,
+        })}${list.some((i) => !i.courseId) ? `<li class="list-item small muted">${plural(list.filter((i) => !i.courseId).length, 'carte personnelle', 'cartes personnelles')} (sans cours)</li>` : ''}</ul></details>` : '<p class="small muted">Aucune carte : importe un cours ou crée une carte.</p>'}
       </div>`;
     }).join('')}`;
 }
@@ -36,7 +37,7 @@ async function renderHome(app) {
 async function renderSession(app, q) {
   const mode = q.mode || 'tout';
   const [courses, queue] = await Promise.all([db.courses.toArray(), pickItems('flashcard', { ...q, mode })]);
-  const title = scopeLabel(q, courses, subjectById);
+  const title = scopeLabel(q, courses, subjectById, await db.subtopics.toArray());
   const back = q.cours ? `#/cours/${q.cours}` : '#/flashcards';
   const total = queue.length;
   const results = { 0: 0, 1: 0, 2: 0 };
