@@ -7,6 +7,7 @@ import '@fontsource/fraunces/latin-600.css';
 import './styles.css';
 import { icon } from './ui.js';
 import { getSetting } from './core/db.js';
+import { dueItems } from './core/planning.js';
 import { initNotifications, refreshBell } from './notify.js';
 
 import * as accueil from './screens/accueil.js';
@@ -46,6 +47,7 @@ const app = document.getElementById('app');
 
 function renderChrome() {
   document.getElementById('tabbar').innerHTML = TABS.map(([id, ic, label]) => `<a href="#/${id}" data-tab="${id}">${icon(ic)}<span>${label}</span></a>`).join('');
+  document.getElementById('addBtn').innerHTML = icon('plus');
   document.getElementById('bell').innerHTML = icon('bell');
   document.getElementById('gear').innerHTML = icon('gear');
 }
@@ -73,6 +75,21 @@ async function router() {
     view.innerHTML = `<div class="error-panel"><b>Une erreur est survenue.</b><p>${String(err.message || err)}</p><a class="btn" href="#/accueil">Retour à l’accueil</a></div>`;
   }
   refreshBell();
+  refreshTabBadges();
+}
+
+/** Compteurs sur la barre du bas : questions déjà vues à revoir aujourd'hui. */
+async function refreshTabBadges() {
+  try {
+    const due = await dueItems({ includeNew: false });
+    for (const [tab, type] of [['flashcards', 'flashcard'], ['qcm', 'qcm'], ['crocs', 'croc']]) {
+      const a = document.querySelector(`#tabbar a[data-tab="${tab}"]`);
+      if (!a) continue;
+      a.querySelector('.tab-badge')?.remove();
+      const n = due.filter((i) => i.type === type).length;
+      if (n) a.insertAdjacentHTML('beforeend', `<span class="tab-badge" aria-label="${n} à revoir">${n > 99 ? '99+' : n}</span>`);
+    }
+  } catch (e) { console.warn(e); }
 }
 
 async function start() {

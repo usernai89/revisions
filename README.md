@@ -13,7 +13,7 @@ qui fonctionne **hors ligne** et garde toutes les données **sur le téléphone*
 
 | Matière | Sous-matières | Exercices |
 |---|---|---|
-| Sémiologie médicale et chirurgicale | (les tiennes, si tu en crées) | CROCS |
+| Sémiologie médicale et chirurgicale | Cardiovasculaire | CROCS |
 | Pharmacologie–Botanique | Pharmacologie, Botanique | QCM |
 | Hémato–Immuno–Biochimie | Hématologie, Immunologie, Biochimie | QCM |
 | Parasitologie–Mycologie | Parasitologie, Mycologie | QCM |

@@ -27,8 +27,8 @@ Durée : 2 minutes. Il faut Internet uniquement pour la première installation.
 4. Quand tu as appris le cours : sur sa page, **« J’ai étudié ce cours aujourd’hui »** pour programmer les révisions (J+1, J+3, J+7, J+14, J+30).
 
 ## 4 bis. Les sous-matières
-Les sous-matières de ton programme sont déjà créées : Pharmacologie et Botanique ; Hématologie, Immunologie et Biochimie ;
-Parasitologie et Mycologie. À l’import, MedStudy propose la sous-matière qui correspond au cours : vérifie-la avant d’enregistrer.
+Les sous-matières de ton programme sont déjà créées : Cardiovasculaire (sémiologie) ; Pharmacologie et Botanique ;
+Hématologie, Immunologie et Biochimie ; Parasitologie et Mycologie. À l’import, MedStudy propose la sous-matière qui correspond au cours : vérifie-la avant d’enregistrer.
 Pour en ajouter d’autres (par exemple en sémiologie) :
 1. Onglet **Matières** → touche une matière.
 2. En haut, à côté de **Sous-matières**, touche **« + Ajouter »**, écris le nom, puis **Enregistrer**.

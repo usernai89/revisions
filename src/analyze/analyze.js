@@ -53,11 +53,12 @@ export function detectSubject(segments, title = '') {
     if (name && normTitle.includes(normalize(name).split(' ')[0])) score += 10;
     return score;
   };
-  // Une « unité » = une sous-matière, ou la matière elle-même si elle n'en a pas.
-  const units = SUBJECTS.flatMap((s) => (s.subtopics.length
-    ? s.subtopics.map((t) => ({ id: s.id, subtopic: t.name, score: scoreOf(t.keywords, t.name) }))
-    : [{ id: s.id, subtopic: null, score: scoreOf(s.keywords, s.short) }]))
-    .sort((a, b) => b.score - a.score);
+  // Une « unité » = une sous-matière, ou la matière elle-même quand elle a ses propres mots-clés
+  // (la sémiologie a des mots-clés généraux en plus de ceux de « Cardiovasculaire »).
+  const units = SUBJECTS.flatMap((s) => [
+    ...(s.keywords ? [{ id: s.id, subtopic: null, score: scoreOf(s.keywords, s.short) }] : []),
+    ...s.subtopics.map((t) => ({ id: s.id, subtopic: t.name, score: scoreOf(t.keywords, t.name) })),
+  ]).sort((a, b) => b.score - a.score);
   const scores = SUBJECTS.map((s) => ({ id: s.id, score: units.filter((u) => u.id === s.id).reduce((n, u) => n + u.score, 0) }))
     .sort((a, b) => b.score - a.score);
   const [a] = units;
@@ -66,8 +67,8 @@ export function detectSubject(segments, title = '') {
   if (a.score >= 4 && a.score >= rival.score * 1.8) confidence = 'sure';
   else if (a.score >= 2) confidence = 'incertaine';
   // Sous-matière proposée seulement si elle se distingue des autres sous-matières de la même matière.
-  const sibling = units.find((u) => u.id === a.id && u !== a) ?? { score: 0 };
-  const subtopic = a.subtopic && a.score >= 3 && a.score >= sibling.score * 1.5 ? a.subtopic : null;
+  const [best, second = { score: 0 }] = units.filter((u) => u.id === a.id && u.subtopic);
+  const subtopic = best && best.score >= 3 && best.score >= second.score * 1.5 ? best.subtopic : null;
   return { id: a.score ? a.id : null, subtopic, confidence, scores };
 }
 

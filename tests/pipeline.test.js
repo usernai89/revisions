@@ -100,3 +100,26 @@ describe('PowerPoint de parasitologie', async () => {
   });
   it('reste fidèle au cours', () => expectFaithful(res.items, segments));
 });
+
+describe('Word de sémiologie cardiovasculaire', async () => {
+  const { segments } = await extractDocx(await buf('semio-cardio.docx'));
+  const title = "Sémiologie cardiovasculaire : l'insuffisance cardiaque";
+  it('reconnaît la sémiologie et la sous-matière Cardiovasculaire', () => {
+    const d = detectSubject(segments, title);
+    expect(d.id).toBe('semio');
+    expect(d.subtopic).toBe('Cardiovasculaire');
+  });
+  it('un cours de sémiologie respiratoire n’est pas classé en cardiovasculaire', async () => {
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    const { segments: respi } = await extractPdf(await buf('semio-dyspnee.pdf'), () => {}, pdfjs);
+    const d = detectSubject(respi, 'Sémiologie de la dyspnée');
+    expect(d.id).toBe('semio');
+    expect(d.subtopic).toBeNull();
+  });
+  it('fabrique des CROCS fidèles au cours', () => {
+    const res = generateAll(segments, 'crocs', title);
+    const def = res.items.find((i) => i.prompt === "Définissez l'insuffisance cardiaque.");
+    expect(def.answerParts[0].lines[0]).toContain('incapacité du cœur');
+    expectFaithful(res.items, segments);
+  });
+});

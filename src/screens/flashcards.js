@@ -1,5 +1,5 @@
 // Flashcards : révision (recto / verso), classement par matière et par cours, création manuelle.
-import { db } from '../core/db.js';
+import { db, listSubtopics } from '../core/db.js';
 import { SUBJECTS, subjectById } from '../core/subjects.js';
 import { itemStats, gradeItem } from '../core/planning.js';
 import { addItems } from '../core/courses.js';
@@ -28,8 +28,9 @@ async function renderHome(app) {
         <details style="margin-top:6px"><summary class="small">Par sous-matière et par cours</summary><ul class="list">${groupedCourseLinks({
           courses: cs, subtopics: subtopics.filter((t) => t.subjectId === s.id), esc, icon,
           count: (cid) => list.filter((i) => i.courseId === cid).length,
+          extra: (tid) => list.filter((i) => !i.courseId && i.subtopicId === tid).length,
           hrefSous: (tid) => `#/flashcards?sous=${tid}&mode=tout`, hrefCourse: (cid) => `#/flashcards?cours=${cid}&mode=tout`,
-        })}${list.some((i) => !i.courseId) ? `<li class="list-item small muted">${plural(list.filter((i) => !i.courseId).length, 'carte personnelle', 'cartes personnelles')} (sans cours)</li>` : ''}</ul></details>` : '<p class="small muted">Aucune carte : importe un cours ou crée une carte.</p>'}
+        })}${list.some((i) => !i.courseId && !i.subtopicId) ? `<li class="list-item small muted">${plural(list.filter((i) => !i.courseId && !i.subtopicId).length, 'carte personnelle', 'cartes personnelles')} (sans cours ni sous-matière)</li>` : ''}</ul></details>` : '<p class="small muted">Aucune carte : importe un cours ou crée une carte.</p>'}
       </div>`;
     }).join('')}`;
 }
@@ -44,7 +45,7 @@ async function renderSession(app, q) {
   let flipped = false;
 
   if (!total) {
-    app.innerHTML = `${pageHeader('Flashcards', { back, sub: esc(title) })}${empty(mode === 'revision' ? 'Aucune carte à réviser aujourd’hui ici. Bravo !' : 'Aucune carte ici.', `<a class="btn soft" href="#/flashcards?creer=1${q.matiere ? `&matiere=${q.matiere}` : ''}">${icon('plus')} Créer une flashcard</a>`)}`;
+    app.innerHTML = `${pageHeader('Flashcards', { back, sub: esc(title) })}${empty(mode === 'revision' ? 'Aucune carte à réviser aujourd’hui ici. Bravo !' : 'Aucune carte ici.', `<a class="btn soft" href="#/flashcards?creer=1${q.matiere ? `&matiere=${q.matiere}` : ''}${q.sous ? `&sous=${q.sous}` : ''}">${icon('plus')} Créer une flashcard</a>`)}`;
     return;
   }
 
@@ -97,22 +98,30 @@ async function renderCreate(app, q) {
     <form class="card" id="f">
       <label class="field"><span>Matière</span><select id="s" required><option value="">— Choisir —</option>${SUBJECTS.map((s) => `<option value="${s.id}" ${s.id === preset ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
       <label class="field"><span>Cours (facultatif)</span><select id="c"></select></label>
+      <label class="field" id="subWrap"><span>Sous-matière (facultatif)</span><select id="sub"></select></label>
       <label class="field"><span>Recto — question</span><textarea id="front" required></textarea></label>
       <label class="field"><span>Verso — réponse</span><textarea id="back" required></textarea></label>
       <label class="field"><span>Source (facultatif, ex. « Page 4 »)</span><input type="text" id="loc"></label>
       <button class="btn primary block">${icon('check')} Enregistrer la carte</button>
     </form>`;
-  const sSel = app.querySelector('#s'); const cSel = app.querySelector('#c');
-  const fill = () => {
+  const sSel = app.querySelector('#s'); const cSel = app.querySelector('#c'); const subSel = app.querySelector('#sub');
+  // Une carte rattachée à un cours suit la sous-matière du cours ; une carte personnelle peut être rangée directement.
+  const toggleSub = () => app.querySelector('#subWrap').classList.toggle('hidden', !sSel.value || !!cSel.value);
+  const fill = async () => {
     cSel.innerHTML = `<option value="">Sans cours (carte personnelle)</option>${courses.filter((c) => c.subjectId === sSel.value).map((c) => `<option value="${c.id}" ${String(c.id) === q.cours ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}`;
+    const subs = sSel.value ? await listSubtopics(sSel.value) : [];
+    subSel.innerHTML = `<option value="">Aucune</option>${subs.map((t) => `<option value="${t.id}" ${String(t.id) === q.sous ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
+    toggleSub();
   };
-  sSel.addEventListener('change', fill); fill();
+  sSel.addEventListener('change', fill); cSel.addEventListener('change', toggleSub); fill();
   app.querySelector('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const front = app.querySelector('#front').value.trim(); const back = app.querySelector('#back').value.trim();
     if (!sSel.value || !front || !back) { toast('Remplis la matière, le recto et le verso.', 'err'); return; }
     const loc = app.querySelector('#loc').value.trim();
-    await addItems(cSel.value ? Number(cSel.value) : 0, sSel.value, [{ type: 'flashcard', origin: 'manuel', front, back, source: loc ? { loc, quote: '' } : null }]);
+    const card = { type: 'flashcard', origin: 'manuel', front, back, source: loc ? { loc, quote: '' } : null };
+    if (!cSel.value && subSel.value) card.subtopicId = Number(subSel.value);
+    await addItems(cSel.value ? Number(cSel.value) : 0, sSel.value, [card]);
     toast('Flashcard enregistrée.');
     app.querySelector('#front').value = ''; app.querySelector('#back').value = ''; app.querySelector('#front').focus();
   });

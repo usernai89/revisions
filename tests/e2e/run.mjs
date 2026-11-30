@@ -35,17 +35,29 @@ try {
   await shot('01-accueil-vide');
 
   await go('#/matieres');
-  const tiles = await page.locator('.subject-tile b').allTextContents();
+  const tiles = await page.locator('.strip .strip-name').allTextContents();
   ok(tiles.length === 4 && tiles.join('|') === 'Sémiologie médicale et chirurgicale|Pharmacologie–Botanique|Hémato–Immuno–Biochimie|Parasitologie–Mycologie', `4 matières : ${tiles.join(' | ')}`);
-  const subTags = await page.locator('.subject-tile .tag').allTextContents();
-  ok(['Pharmacologie', 'Botanique', 'Hématologie', 'Immunologie', 'Biochimie', 'Parasitologie', 'Mycologie'].every((n) => subTags.includes(n)), `Sous-matières du programme : ${subTags.join(', ')}`);
+  const infos = await page.locator('.strip-head .grow small').allTextContents();
+  ok(infos.join('|') === 'Lundi · 0 cours · 1 sous-matière|Mardi et mercredi · 0 cours · 2 sous-matières|Jeudi · 0 cours · 3 sous-matières|Vendredi · 0 cours · 2 sous-matières', `Bandes des matières : ${infos.join(' | ')}`);
+  ok(await page.locator('.strip .ecg .trace').count() === 4, 'Un tracé par matière');
+  await shot('00-matieres');
+  const subNames = [];
+  for (const id of ['semio', 'pharmabota', 'hib', 'parasito']) {
+    await go(`#/matiere/${id}`);
+    subNames.push(...(await page.locator('.lead:not(.none) b').allTextContents()));
+  }
+  ok(subNames.join(', ') === 'Cardiovasculaire, Pharmacologie, Botanique, Hématologie, Immunologie, Biochimie, Parasitologie, Mycologie', `Sous-matières du programme : ${subNames.join(', ')}`);
+  await go('#/matiere/hib');
+  const beatLabels = await page.locator('.monitor .ecg .lbl').allTextContents();
+  ok(beatLabels.join('|') === 'HÉMATOLOGIE|IMMUNOLOGIE|BIOCHIMIE', `Tracé : un battement par sous-matière (${beatLabels.join(', ')})`);
+  await shot('00-matiere-hib');
 
   await go('#/calendrier');
   const edt = await page.locator('section').last().textContent();
   ok(/Lundi\s*Sémiologie/.test(edt) && /Mardi\s*Pharmacologie \(Pharmacologie–Botanique\)/.test(edt) && /Mercredi\s*Botanique/.test(edt) && /Jeudi\s*Hémato–Immuno–Biochimie/.test(edt) && /Vendredi\s*Parasitologie–Mycologie/.test(edt) && /Samedi\s*Révisions : lundi → mercredi/.test(edt) && /Dimanche\s*Révisions : jeudi → vendredi \+ bilan/.test(edt), 'Emploi du temps hebdomadaire conforme');
 
   // ---- Import des trois formats ----
-  for (const [file, subject, kind, subName] of [['semio-dyspnee.pdf', 'semio', 'PDF', ''], ['pharmaco-cinetique.docx', 'pharmabota', 'DOCX', 'Pharmacologie'], ['parasito-paludisme.pptx', 'parasito', 'PPTX', 'Parasitologie']]) {
+  for (const [file, subject, kind, subName] of [['semio-dyspnee.pdf', 'semio', 'PDF', ''], ['pharmaco-cinetique.docx', 'pharmabota', 'DOCX', 'Pharmacologie'], ['parasito-paludisme.pptx', 'parasito', 'PPTX', 'Parasitologie'], ['semio-cardio.docx', 'semio', 'DOCX cardio', 'Cardiovasculaire']]) {
     await go('#/importer');
     await page.setInputFiles('#file', fx(file));
     await page.waitForSelector('#save', { timeout: 20000 });
@@ -84,7 +96,7 @@ try {
     const sizes = await new Promise((r) => { const q = db.transaction('files').objectStore('files').getAll(); q.onsuccess = () => r(q.result.map((f) => f.blob.size)); });
     return { courses: await count('courses'), files: await count('files'), items: await count('items'), sizes };
   });
-  ok(counts.courses === 3 && counts.files === 3 && counts.sizes.every((s) => s > 1000), `Données conservées : ${JSON.stringify(counts)}`);
+  ok(counts.courses === 4 && counts.files === 4 && counts.sizes.every((s) => s > 1000), `Données conservées : ${JSON.stringify(counts)}`);
 
   // ---- Matière sémiologie : CROCS, pas de QCM ----
   await go('#/crocs');
@@ -147,7 +159,11 @@ try {
   ok((await page.textContent('main')).includes('1 objectif réalisé sur 2'), 'Bilan de la semaine');
 
   // ---- Révisions programmées ----
-  await go('#/matieres'); await page.click('.subject-tile >> nth=1');
+  await go('#/matieres'); await page.click('.strip >> nth=1');
+  await page.waitForSelector('.monitor');
+  ok((await page.locator('.btn.start').textContent()).includes('Démarrer la révision'), `Bouton de révision de la matière : ${(await page.locator('.btn.start').textContent()).trim()}`);
+  ok((await page.locator('.monitor .vital small').allTextContents()).join('|') === 'Maîtrise|À revoir|Régularité', 'Moniteur : maîtrise, à revoir, régularité');
+  await shot('14-matiere-pharmabota');
   await page.waitForSelector('.card[href^="#/cours/"]');
   await page.click('.card[href^="#/cours/"]');
   await page.click('#studied');
@@ -164,7 +180,7 @@ try {
   await page.click('.modal button.primary');
   await page.waitForURL(/sous=\d+/);
   const sousId = page.url().match(/sous=(\d+)/)[1];
-  ok((await page.locator('.subtabs button.active').textContent()).includes('Pneumologie'), 'Sous-matière créée dans la matière');
+  ok((await page.locator('.monitor h1').textContent()).includes('Pneumologie'), 'Sous-matière créée dans la matière');
   await page.click(`a[href^="#/importer?matiere=semio&sous=${sousId}"]`);
   await page.setInputFiles('#file', fx('semio-dyspnee.pdf'));
   await page.waitForSelector('#save', { timeout: 20000 });
@@ -189,7 +205,7 @@ try {
   await page.fill('.modal input', 'Pneumo');
   await page.click('.modal button.primary');
   await page.waitForTimeout(400);
-  ok((await page.locator('.subtabs button.active').textContent()).includes('Pneumo'), 'Sous-matière renommée');
+  ok((await page.locator('.monitor h1').textContent()).trim() === 'Pneumo', 'Sous-matière renommée');
 
   // ---- Accueil rempli ----
   await go('#/accueil');

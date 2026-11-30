@@ -6,6 +6,12 @@ const K = {
   semio: ['semiologie', 'signe', 'symptome', 'examen clinique', 'interrogatoire', 'inspection', 'palpation', 'percussion',
     'auscultation', 'syndrome', 'douleur', 'dyspnee', 'toux', 'souffle', 'abdomen', 'clinique', 'chirurgical', 'patient',
     'malade', 'fievre', 'oedeme', 'ictere', 'hemorragie', 'thorax', 'pouls'],
+  cardiovasculaire: ['cardiovasculaire', 'cardiaque', 'coeur', 'cardiologie', 'tension arterielle', 'pression arterielle',
+    'hypertension arterielle', 'insuffisance cardiaque', 'pericarde', 'pericardite', 'endocardite', 'myocarde', 'myocardite',
+    'valvulopathie', 'valvulaire', 'angor', 'angine de poitrine', 'infarctus', 'electrocardiogramme', 'ecg', 'bruits du coeur',
+    'choc de pointe', 'galop', 'frottement pericardique', 'turgescence jugulaire', 'reflux hepato-jugulaire', 'claudication',
+    'palpitations', 'syncope', 'souffle systolique', 'souffle diastolique', 'aorte', 'aortique', 'mitrale', 'mitral', 'tricuspide',
+    'arteriopathie', 'phlebite', 'thrombose veineuse', 'ischemie', 'precordialgie', 'tachycardie', 'bradycardie', 'arythmie'],
   pharmacologie: ['pharmacologie', 'medicament', 'pharmacocinetique', 'pharmacodynamie', 'posologie', 'absorption', 'biodisponibilite',
     'demi-vie', 'elimination', 'recepteur', 'agoniste', 'antagoniste', 'effet indesirable', 'interaction', 'dose', 'principe actif',
     'contre-indication', 'prescription', 'clairance', 'voie d administration'],
@@ -29,21 +35,22 @@ const K = {
 export const SUBJECTS = [
   {
     id: 'semio', name: 'Sémiologie médicale et chirurgicale', short: 'Sémiologie',
-    color: '#b5527f', soft: '#f6e3ec', mode: 'crocs', subtopics: [], keywords: K.semio,
+    color: '#b5527f', soft: '#f6e3ec', deep: '#953a64', icon: 'stethoscope', mode: 'crocs', keywords: K.semio,
+    subtopics: [{ name: 'Cardiovasculaire', keywords: K.cardiovasculaire }],
   },
   {
     id: 'pharmabota', name: 'Pharmacologie–Botanique', short: 'Pharmaco–Botanique',
-    color: '#7a5bc7', soft: '#ece6f8', mode: 'qcm',
+    color: '#7a5bc7', soft: '#ece6f8', deep: '#5b44a3', icon: 'pill', mode: 'qcm',
     subtopics: [{ name: 'Pharmacologie', keywords: K.pharmacologie }, { name: 'Botanique', keywords: K.botanique }],
   },
   {
     id: 'hib', name: 'Hémato–Immuno–Biochimie', short: 'Hémato–Immuno–Biochimie',
-    color: '#d07a3c', soft: '#fbebdf', mode: 'qcm',
+    color: '#d07a3c', soft: '#fbebdf', deep: '#a9502a', icon: 'drop', mode: 'qcm',
     subtopics: [{ name: 'Hématologie', keywords: K.hematologie }, { name: 'Immunologie', keywords: K.immunologie }, { name: 'Biochimie', keywords: K.biochimie }],
   },
   {
     id: 'parasito', name: 'Parasitologie–Mycologie', short: 'Parasito–Mycologie',
-    color: '#3d7fb8', soft: '#e0ecf7', mode: 'qcm',
+    color: '#3d7fb8', soft: '#e0ecf7', deep: '#2c6390', icon: 'microscope', mode: 'qcm',
     subtopics: [{ name: 'Parasitologie', keywords: K.parasitologie }, { name: 'Mycologie', keywords: K.mycologie }],
   },
 ];

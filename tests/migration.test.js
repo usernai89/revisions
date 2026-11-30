@@ -21,10 +21,10 @@ describe('migration vers 4 matières', () => {
     const subs = await db.subtopics.toArray();
     const nameOf = (id) => subs.find((t) => t.id === id)?.name;
     expect(courses.map((c) => [c.title, c.subjectId, nameOf(c.subtopicId) ?? null])).toEqual([
-      ['P', 'pharmabota', 'Pharmacologie'], ['B', 'pharmabota', 'Botanique'], ['I', 'hib', 'Immunologie'], ['S', 'semio', null]]);
+      ['P', 'pharmabota', 'Pharmacologie'], ['B', 'pharmabota', 'Botanique'], ['I', 'hib', 'Immunologie'], ['S', 'semio', 'Cardiovasculaire']]);
     expect((await db.items.toArray())[0].subjectId).toBe('pharmabota');
     expect((await listSubtopics('hib')).map((t) => t.name)).toEqual(['Hématologie', 'Immunologie', 'Biochimie']);
     expect((await listSubtopics('parasito')).map((t) => t.name)).toEqual(['Parasitologie', 'Mycologie']);
-    expect(await listSubtopics('semio')).toEqual([]);
+    expect((await listSubtopics('semio')).map((t) => t.name)).toEqual(['Cardiovasculaire']);
   });
 });

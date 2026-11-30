@@ -303,3 +303,103 @@ details summary { cursor: pointer; font-weight: 800; color: var(--primary); padd
 
 .card.row > .grow > b, .list-item .grow > b, .list-item .grow > span.muted { display: block; }
 .card.row > .grow > span.muted { display: block; }
+
+
+/* ================== Identité « tracé » : papier ECG et moniteur ================== */
+/* Papier millimétré rose des électrocardiogrammes : fines lignes tous les 5 px, épaisses tous les 25 px. */
+.ecg-paper {
+  --grid: 205, 90, 130;
+  background-color: #fff7f9;
+  background-image:
+    linear-gradient(rgba(var(--grid), .20) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--grid), .20) 1px, transparent 1px),
+    linear-gradient(rgba(var(--grid), .08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--grid), .08) 1px, transparent 1px);
+  background-size: 25px 25px, 25px 25px, 5px 5px, 5px 5px;
+  background-position: -1px -1px;
+}
+:root[data-theme="dark"] .ecg-paper { background-color: #26151f; --grid: 240, 140, 180; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ecg-paper { background-color: #26151f; --grid: 240, 140, 180; } }
+
+.ecg { display: block; width: 100%; height: auto; overflow: visible; }
+.ecg .trace { fill: none; stroke: var(--c, var(--primary)); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.ecg .glow { fill: none; stroke: var(--c, var(--primary)); stroke-width: 7; opacity: .10; stroke-linejoin: round; }
+.ecg .lbl { font: 800 9px var(--font); letter-spacing: .06em; fill: var(--muted); }
+.ecg a:focus-visible rect { stroke: var(--c); stroke-width: 1.5; }
+.ecg.draw .trace { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ecg-draw 1.5s cubic-bezier(.35, .1, .25, 1) forwards; }
+.ecg.draw .glow { opacity: 0; animation: ecg-glow .6s 1.2s forwards; }
+@keyframes ecg-draw { to { stroke-dashoffset: 0; } }
+@keyframes ecg-glow { to { opacity: .10; } }
+@media (prefers-reduced-motion: reduce) { .ecg.draw .trace { animation: none; stroke-dashoffset: 0; } .ecg.draw .glow { animation: none; opacity: .1; } }
+
+/* Constantes (comme sur un moniteur) */
+.vitals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.vital { background: color-mix(in srgb, var(--surface) 78%, transparent); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; }
+.vital small { display: block; font-size: .64rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.vital b { display: block; font-size: 1.45rem; line-height: 1.1; font-weight: 800; color: var(--c, var(--primary)); font-variant-numeric: tabular-nums; }
+.vital b i { font-style: normal; font-size: .8rem; font-weight: 700; margin-left: 1px; color: var(--muted); }
+
+/* Bandeau du semestre (page Mes matières) */
+.semester { border-radius: 20px; padding: 14px; margin-bottom: 16px; border: 1px solid var(--line); }
+.semester .vital { background: var(--surface); }
+
+/* Une bande de tracé par matière */
+.strip {
+  display: block; text-decoration: none; color: inherit; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 22px; padding: 14px; box-shadow: var(--shadow);
+}
+.strip + .strip { margin-top: 12px; }
+.strip-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.strip-ico {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; flex: none;
+  background: color-mix(in srgb, var(--c) 13%, transparent); color: var(--c);
+}
+.strip-ico .ico { width: 24px; height: 24px; }
+.strip-name { display: block; font-family: var(--display); font-weight: 600; font-size: 1.1rem; line-height: 1.2; }
+.strip-head small { display: block; color: var(--muted); font-size: .8rem; font-weight: 600; margin-top: 2px; }
+.reading { text-align: right; flex: none; }
+.reading b { display: block; font-size: 1.6rem; line-height: 1; font-weight: 800; color: var(--c); font-variant-numeric: tabular-nums; }
+.reading b i { font-style: normal; font-size: .85rem; margin-left: 1px; }
+.reading small { color: var(--muted); font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.strip-trace { border-radius: 14px; padding: 8px 6px 2px; }
+
+/* Moniteur en tête d'une matière */
+.monitor { border-radius: 24px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--line); box-shadow: var(--shadow); }
+.monitor-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.monitor-top .strip-ico { width: 52px; height: 52px; background: var(--surface); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 35%, transparent); }
+.monitor .eyebrow { font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--c); }
+.monitor h1 { font-size: 1.45rem; margin: 2px 0 0; }
+.monitor .ecg-wrap { margin-top: 12px; padding: 6px 2px 0; }
+.monitor .legend {
+  font-size: .78rem; color: var(--muted); margin: 8px 0 0; padding: 6px 10px; border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+}
+
+.btn.start {
+  background: linear-gradient(135deg, var(--c2, var(--primary)), var(--c, var(--primary))); border: 0; color: #fff;
+  min-height: 58px; font-size: 1.02rem; border-radius: 18px; box-shadow: 0 8px 18px color-mix(in srgb, var(--c) 30%, transparent);
+}
+.btn.start .ico { width: 22px; height: 22px; }
+
+/* Sous-matières : une « dérivation » par ligne, avec son battement */
+.lead {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 18px; background: var(--surface);
+  border: 1px solid var(--line); text-decoration: none; color: inherit;
+}
+.lead + .lead { margin-top: 8px; }
+.lead-tile { width: 68px; height: 44px; border-radius: 10px; flex: none; display: grid; place-items: center; overflow: hidden; }
+.lead-tile .ecg { width: 64px; }
+.lead b { display: block; font-weight: 800; }
+.lead small { display: block; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.lead-pct { font-size: 1.15rem; font-weight: 800; color: var(--c); font-variant-numeric: tabular-nums; }
+.lead-pct i { font-style: normal; font-size: .75rem; }
+.lead .ico:last-child { color: var(--muted); width: 18px; height: 18px; }
+.lead.none .lead-tile { outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
+
+/* ---------- Compteurs sur la barre du bas ---------- */
+#tabbar a { position: relative; }
+.tab-badge {
+  position: absolute; top: 0; left: calc(50% + 4px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--primary); color: var(--primary-ink); font-size: .66rem; font-weight: 800; display: grid; place-items: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
