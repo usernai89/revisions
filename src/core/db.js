@@ -25,12 +25,14 @@ db.version(2).stores({
 //   pharmacologie + botanique → « Pharmacologie–Botanique » ; immunobiologie → « Hémato–Immuno–Biochimie ».
 // Les données déjà enregistrées sont déplacées dans la bonne matière et la bonne sous-matière.
 const MOVED = { pharma: ['pharmabota', 'Pharmacologie'], bota: ['pharmabota', 'Botanique'], immuno: ['hib', 'Immunologie'] };
+// Liste figée : une migration doit toujours faire la même chose, même si le programme change ensuite.
+const V3_SUBTOPICS = { pharmabota: ['Pharmacologie', 'Botanique'], hib: ['Hématologie', 'Immunologie', 'Biochimie'], parasito: ['Parasitologie', 'Mycologie'] };
 db.version(3).stores({}).upgrade(async (tx) => {
   const subs = tx.table('subtopics');
   const builtinId = {};
-  for (const s of SUBJECTS) {
-    for (const [order, t] of s.subtopics.entries()) {
-      builtinId[`${s.id}/${t.name}`] = await subs.add({ subjectId: s.id, name: t.name, builtin: true, order, createdAt: Date.now() });
+  for (const [subjectId, names] of Object.entries(V3_SUBTOPICS)) {
+    for (const [order, name] of names.entries()) {
+      builtinId[`${subjectId}/${name}`] = await subs.add({ subjectId, name, builtin: true, order, createdAt: Date.now() });
     }
   }
   await subs.toCollection().modify((t) => { if (MOVED[t.subjectId]) t.subjectId = MOVED[t.subjectId][0]; });
@@ -45,13 +47,38 @@ db.version(3).stores({}).upgrade(async (tx) => {
   }
 });
 
-/** Crée les sous-matières prévues (Pharmacologie, Botanique, Hématologie…) si elles n'existent pas encore. */
+// Version 4 : sous-matière « Cardiovasculaire » en sémiologie.
+// Tout ce qui se trouvait en sémiologie sans sous-matière y est rangé : les cours (avec leurs flashcards,
+// CROCS, résultats et révisions) et les cartes personnelles sans cours.
+const sameName = (a, b) => normName(a) === normName(b);
+function normName(s) {
+  return String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+db.version(4).stores({}).upgrade(async (tx) => {
+  const subs = tx.table('subtopics');
+  const semioSubs = await subs.where('subjectId').equals('semio').toArray();
+  const existing = semioSubs.find((t) => sameName(t.name, 'Cardiovasculaire'));
+  let cardioId;
+  if (existing) {
+    cardioId = existing.id;
+    await subs.update(existing.id, { name: 'Cardiovasculaire', builtin: true, order: 0 });
+  } else {
+    cardioId = await subs.add({ subjectId: 'semio', name: 'Cardiovasculaire', builtin: true, order: 0, createdAt: Date.now() });
+  }
+  const valid = new Set([...semioSubs.map((t) => t.id), cardioId]);
+  await tx.table('courses').where('subjectId').equals('semio')
+    .modify((c) => { if (!c.subtopicId || !valid.has(c.subtopicId)) c.subtopicId = cardioId; });
+  await tx.table('items').where('subjectId').equals('semio')
+    .modify((i) => { if (!i.courseId && (!i.subtopicId || !valid.has(i.subtopicId))) i.subtopicId = cardioId; });
+});
+
+/** Crée les sous-matières du programme (Cardiovasculaire, Pharmacologie, Botanique…) si elles n'existent pas encore. */
 db.on('ready', async () => {
   for (const s of SUBJECTS) {
     if (!s.subtopics.length) continue;
     const existing = await db.subtopics.where('subjectId').equals(s.id).toArray();
     for (const [order, t] of s.subtopics.entries()) {
-      const found = existing.find((x) => x.name.toLowerCase() === t.name.toLowerCase());
+      const found = existing.find((x) => sameName(x.name, t.name));
       if (!found) await db.subtopics.add({ subjectId: s.id, name: t.name, builtin: true, order, createdAt: Date.now() });
       else if (!found.builtin) await db.subtopics.update(found.id, { builtin: true, order });
     }
@@ -66,7 +93,7 @@ export async function listSubtopics(subjectId) {
 export async function addSubtopic(subjectId, name) {
   const clean = name.trim();
   if (!clean) throw new Error('Donne un nom à la sous-matière.');
-  const existing = (await listSubtopics(subjectId)).find((t) => t.name.toLowerCase() === clean.toLowerCase());
+  const existing = (await listSubtopics(subjectId)).find((t) => sameName(t.name, clean));
   if (existing) return existing.id;
   return db.subtopics.add({ subjectId, name: clean, createdAt: Date.now() });
 }
@@ -75,11 +102,12 @@ export async function renameSubtopic(id, name) {
   if ((await db.subtopics.get(id))?.builtin) throw new Error('Cette sous-matière fait partie de ton programme : son nom ne change pas.');
   return db.subtopics.update(id, { name: name.trim() });
 }
-/** Supprime une sous-matière : ses cours restent dans la matière, sans sous-matière. */
+/** Supprime une sous-matière : ses cours (et cartes personnelles) restent dans la matière, sans sous-matière. */
 export async function deleteSubtopic(id) {
   if ((await db.subtopics.get(id))?.builtin) throw new Error('Cette sous-matière fait partie de ton programme : elle ne peut pas être supprimée.');
-  await db.transaction('rw', db.subtopics, db.courses, async () => {
+  await db.transaction('rw', db.subtopics, db.courses, db.items, async () => {
     await db.courses.where('subtopicId').equals(id).modify({ subtopicId: null });
+    await db.items.filter((i) => i.subtopicId === id).modify({ subtopicId: null });
     await db.subtopics.delete(id);
   });
 }

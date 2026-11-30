@@ -27,10 +27,12 @@ export async function render(app, id) {
   const inScope = (c) => !sous || (sous === 'aucune' ? !c.subtopicId : c.subtopicId === Number(sous));
   const courses = allCourses.filter(inScope);
   const ids = new Set(courses.map((c) => c.id));
-  const keep = (x) => !sous || ids.has(x.courseId);
-  const items = allItems.filter(keep);
+  // Cartes personnelles (sans cours) : rangées directement dans une sous-matière, ou dans aucune.
+  const keepItem = (i) => !sous || ids.has(i.courseId) || (!i.courseId && (sous === 'aucune' ? !i.subtopicId : i.subtopicId === Number(sous)));
+  const items = allItems.filter(keepItem);
+  const itemIds = new Set(items.map((i) => i.id));
   const quizzes = allQuizzes.filter((x) => !sous || (x.courseId ? ids.has(x.courseId) : false));
-  const attempts = allAttempts.filter(keep);
+  const attempts = allAttempts.filter((a) => !sous || ids.has(a.courseId) || itemIds.has(a.itemId));
   const current = subtopics.find((t) => String(t.id) === sous);
   const sousParam = sous && sous !== 'aucune' ? `&sous=${sous}` : '';
   const subName = (sid) => subtopics.find((t) => t.id === sid)?.name;
@@ -64,7 +66,7 @@ export async function render(app, id) {
     body = `<div class="card stack"><div class="stats3"><div class="stat"><b>${f.total}</b><span>cartes</span></div><div class="stat"><b>${f.mastered}</b><span>maîtrisées</span></div><div class="stat"><b>${f.due}</b><span>à revoir</span></div></div>
       <a class="btn primary block" href="#/flashcards?matiere=${id}${sousParam}&mode=revision">${icon('cards')} Réviser les cartes du jour</a>
       <a class="btn soft block" href="#/flashcards?matiere=${id}${sousParam}&mode=tout">Toutes les cartes ${current ? 'de la sous-matière' : 'de la matière'}</a>
-      <a class="btn ghost block" href="#/flashcards?matiere=${id}&creer=1">${icon('plus')} Créer une flashcard</a></div>`;
+      <a class="btn ghost block" href="#/flashcards?matiere=${id}${sousParam}&creer=1">${icon('plus')} Créer une flashcard</a></div>`;
   } else if (tab === 'exercices') {
     const ex = itemStats(items.filter((i) => i.type === (s.mode === 'crocs' ? 'croc' : 'qcm')));
     const href = s.mode === 'crocs' ? `#/crocs?matiere=${id}${sousParam}` : `#/qcm?matiere=${id}${sousParam}${sousParam ? '&mode=tout&n=20' : ''}`;

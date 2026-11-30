@@ -38,14 +38,14 @@ try {
   const tiles = await page.locator('.subject-tile b').allTextContents();
   ok(tiles.length === 4 && tiles.join('|') === 'Sémiologie médicale et chirurgicale|Pharmacologie–Botanique|Hémato–Immuno–Biochimie|Parasitologie–Mycologie', `4 matières : ${tiles.join(' | ')}`);
   const subTags = await page.locator('.subject-tile .tag').allTextContents();
-  ok(['Pharmacologie', 'Botanique', 'Hématologie', 'Immunologie', 'Biochimie', 'Parasitologie', 'Mycologie'].every((n) => subTags.includes(n)), `Sous-matières du programme : ${subTags.join(', ')}`);
+  ok(['Cardiovasculaire', 'Pharmacologie', 'Botanique', 'Hématologie', 'Immunologie', 'Biochimie', 'Parasitologie', 'Mycologie'].every((n) => subTags.includes(n)), `Sous-matières du programme : ${subTags.join(', ')}`);
 
   await go('#/calendrier');
   const edt = await page.locator('section').last().textContent();
   ok(/Lundi\s*Sémiologie/.test(edt) && /Mardi\s*Pharmacologie \(Pharmacologie–Botanique\)/.test(edt) && /Mercredi\s*Botanique/.test(edt) && /Jeudi\s*Hémato–Immuno–Biochimie/.test(edt) && /Vendredi\s*Parasitologie–Mycologie/.test(edt) && /Samedi\s*Révisions : lundi → mercredi/.test(edt) && /Dimanche\s*Révisions : jeudi → vendredi \+ bilan/.test(edt), 'Emploi du temps hebdomadaire conforme');
 
   // ---- Import des trois formats ----
-  for (const [file, subject, kind, subName] of [['semio-dyspnee.pdf', 'semio', 'PDF', ''], ['pharmaco-cinetique.docx', 'pharmabota', 'DOCX', 'Pharmacologie'], ['parasito-paludisme.pptx', 'parasito', 'PPTX', 'Parasitologie']]) {
+  for (const [file, subject, kind, subName] of [['semio-dyspnee.pdf', 'semio', 'PDF', ''], ['pharmaco-cinetique.docx', 'pharmabota', 'DOCX', 'Pharmacologie'], ['parasito-paludisme.pptx', 'parasito', 'PPTX', 'Parasitologie'], ['semio-cardio.docx', 'semio', 'DOCX cardio', 'Cardiovasculaire']]) {
     await go('#/importer');
     await page.setInputFiles('#file', fx(file));
     await page.waitForSelector('#save', { timeout: 20000 });
@@ -84,7 +84,7 @@ try {
     const sizes = await new Promise((r) => { const q = db.transaction('files').objectStore('files').getAll(); q.onsuccess = () => r(q.result.map((f) => f.blob.size)); });
     return { courses: await count('courses'), files: await count('files'), items: await count('items'), sizes };
   });
-  ok(counts.courses === 3 && counts.files === 3 && counts.sizes.every((s) => s > 1000), `Données conservées : ${JSON.stringify(counts)}`);
+  ok(counts.courses === 4 && counts.files === 4 && counts.sizes.every((s) => s > 1000), `Données conservées : ${JSON.stringify(counts)}`);
 
   // ---- Matière sémiologie : CROCS, pas de QCM ----
   await go('#/crocs');

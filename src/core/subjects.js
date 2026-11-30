@@ -6,6 +6,12 @@ const K = {
   semio: ['semiologie', 'signe', 'symptome', 'examen clinique', 'interrogatoire', 'inspection', 'palpation', 'percussion',
     'auscultation', 'syndrome', 'douleur', 'dyspnee', 'toux', 'souffle', 'abdomen', 'clinique', 'chirurgical', 'patient',
     'malade', 'fievre', 'oedeme', 'ictere', 'hemorragie', 'thorax', 'pouls'],
+  cardiovasculaire: ['cardiovasculaire', 'cardiaque', 'coeur', 'cardiologie', 'tension arterielle', 'pression arterielle',
+    'hypertension arterielle', 'insuffisance cardiaque', 'pericarde', 'pericardite', 'endocardite', 'myocarde', 'myocardite',
+    'valvulopathie', 'valvulaire', 'angor', 'angine de poitrine', 'infarctus', 'electrocardiogramme', 'ecg', 'bruits du coeur',
+    'choc de pointe', 'galop', 'frottement pericardique', 'turgescence jugulaire', 'reflux hepato-jugulaire', 'claudication',
+    'palpitations', 'syncope', 'souffle systolique', 'souffle diastolique', 'aorte', 'aortique', 'mitrale', 'mitral', 'tricuspide',
+    'arteriopathie', 'phlebite', 'thrombose veineuse', 'ischemie', 'precordialgie', 'tachycardie', 'bradycardie', 'arythmie'],
   pharmacologie: ['pharmacologie', 'medicament', 'pharmacocinetique', 'pharmacodynamie', 'posologie', 'absorption', 'biodisponibilite',
     'demi-vie', 'elimination', 'recepteur', 'agoniste', 'antagoniste', 'effet indesirable', 'interaction', 'dose', 'principe actif',
     'contre-indication', 'prescription', 'clairance', 'voie d administration'],
@@ -29,7 +35,8 @@ const K = {
 export const SUBJECTS = [
   {
     id: 'semio', name: 'Sémiologie médicale et chirurgicale', short: 'Sémiologie',
-    color: '#b5527f', soft: '#f6e3ec', mode: 'crocs', subtopics: [], keywords: K.semio,
+    color: '#b5527f', soft: '#f6e3ec', mode: 'crocs', keywords: K.semio,
+    subtopics: [{ name: 'Cardiovasculaire', keywords: K.cardiovasculaire }],
   },
   {
     id: 'pharmabota', name: 'Pharmacologie–Botanique', short: 'Pharmaco–Botanique',

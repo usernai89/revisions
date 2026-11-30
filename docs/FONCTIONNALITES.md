@@ -3,7 +3,7 @@
 ## Terminé et testé
 | Fonction | État |
 |---|---|
-| 4 matières (Sémiologie ; Pharmacologie–Botanique ; Hémato–Immuno–Biochimie ; Parasitologie–Mycologie) et leurs sous-matières, chacune avec page dédiée (cours, objectifs, flashcards, exercices, résultats, historique, notions maîtrisées / à revoir) | ✅ |
+| 4 matières (Sémiologie › Cardiovasculaire ; Pharmacologie–Botanique ; Hémato–Immuno–Biochimie ; Parasitologie–Mycologie) et leurs sous-matières, chacune avec page dédiée (cours, objectifs, flashcards, exercices, résultats, historique, notions maîtrisées / à revoir) | ✅ |
 | Matière et sous-matière reconnues automatiquement à l’import (à confirmer) ; sous-matières personnelles en plus (créer, renommer, supprimer) ; cours rangés par sous-matière ; flashcards, QCM et CROCS par sous-matière | ✅ |
 | Emploi du temps (lundi → dimanche), matière du jour, prochaines séances, séance 20h30 – 00h00 | ✅ |
 | Import **PDF, DOCX, PPTX** depuis le téléphone ; document original conservé (ouvrable / téléchargeable) | ✅ |

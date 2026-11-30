@@ -11,7 +11,7 @@ export async function pickItems(type, { matiere, matieres, cours, sous, mode = '
   if (cours) list = list.filter((i) => i.courseId === Number(cours));
   else if (sous) {
     const ids = new Set((await db.courses.where('subtopicId').equals(Number(sous)).toArray()).map((c) => c.id));
-    list = list.filter((i) => ids.has(i.courseId));
+    list = list.filter((i) => ids.has(i.courseId) || (!i.courseId && i.subtopicId === Number(sous)));
   }
   else if (matiere) list = list.filter((i) => i.subjectId === matiere);
   else if (matieres) { const set = matieres.split(','); list = list.filter((i) => set.includes(i.subjectId)); }
@@ -28,14 +28,15 @@ export async function pickItems(type, { matiere, matieres, cours, sous, mode = '
  * Liste « par sous-matière et par cours » (pages Flashcards, QCM) :
  * chaque sous-matière a son lien de révision, suivie de ses cours.
  */
-export function groupedCourseLinks({ courses, subtopics, count, hrefSous, hrefCourse, esc, icon }) {
+export function groupedCourseLinks({ courses, subtopics, count, extra = () => 0, hrefSous, hrefCourse, esc, icon }) {
   const row = (href, label, n, strong) => `<li><a class="list-item small" href="${href}"><span class="grow">${strong ? `<b>${esc(label)}</b>` : esc(label)}</span><span class="muted">${n}</span>${icon('chevron')}</a></li>`;
   const withItems = courses.filter((c) => count(c.id) > 0);
   const out = [];
   for (const t of subtopics) {
     const cs = withItems.filter((c) => c.subtopicId === t.id);
-    if (!cs.length) continue;
-    out.push(row(hrefSous(t.id), `▸ ${t.name}`, cs.reduce((n, c) => n + count(c.id), 0), true));
+    const own = extra(t.id); // cartes personnelles rangées directement dans la sous-matière
+    if (!cs.length && !own) continue;
+    out.push(row(hrefSous(t.id), `▸ ${t.name}`, cs.reduce((n, c) => n + count(c.id), 0) + own, true));
     cs.forEach((c) => out.push(row(hrefCourse(c.id), `   ${c.title}`, count(c.id))));
   }
   const rest = withItems.filter((c) => !subtopics.some((t) => t.id === c.subtopicId));
