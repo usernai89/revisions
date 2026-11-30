@@ -56,7 +56,6 @@ export async function render(app, id) {
       const groups = [...subtopics.map((t) => [t.name, courses.filter((c) => c.subtopicId === t.id)]), ['Sans sous-matière', courses.filter((c) => !c.subtopicId || !subName(c.subtopicId))]];
       body = groups.filter(([, list]) => list.length).map(([name, list]) => `<div class="objective-title">${esc(name)} · ${list.length}</div>${list.map(card).join('')}`).join('');
     }
-    body += `<a class="btn primary block" style="margin-top:12px" href="#/importer?matiere=${id}${sousParam}">${icon('upload')} Importer un cours${current ? ` dans « ${esc(current.name)} »` : ` dans cette matière`}</a>`;
   } else if (tab === 'objectifs') {
     const withObj = courses.filter((c) => c.objectives?.length);
     body = withObj.length ? withObj.map((c) => `<div class="card"><b>${esc(c.title)}</b><ol class="small" style="padding-left:20px;margin:8px 0 0">
