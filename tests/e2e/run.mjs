@@ -35,10 +35,19 @@ try {
   await shot('01-accueil-vide');
 
   await go('#/matieres');
-  const tiles = await page.locator('.subject-tile b').allTextContents();
+  const tiles = await page.locator('.book .book-name').allTextContents();
   ok(tiles.length === 4 && tiles.join('|') === 'Sémiologie médicale et chirurgicale|Pharmacologie–Botanique|Hémato–Immuno–Biochimie|Parasitologie–Mycologie', `4 matières : ${tiles.join(' | ')}`);
-  const subTags = await page.locator('.subject-tile .tag').allTextContents();
-  ok(['Cardiovasculaire', 'Pharmacologie', 'Botanique', 'Hématologie', 'Immunologie', 'Biochimie', 'Parasitologie', 'Mycologie'].every((n) => subTags.includes(n)), `Sous-matières du programme : ${subTags.join(', ')}`);
+  const eyebrows = await page.locator('.book .eyebrow').allTextContents();
+  ok(eyebrows.join('|') === 'Matière · 1 sous-matière|Matière · 2 sous-matières|Matière · 3 sous-matières|Matière · 2 sous-matières', `Cartes des matières : ${eyebrows.join(' | ')}`);
+  await shot('00-matieres');
+  const subNames = [];
+  for (const id of ['semio', 'pharmabota', 'hib', 'parasito']) {
+    await go(`#/matiere/${id}`);
+    subNames.push(...(await page.locator('.sub-card:not(.add) b').allTextContents()));
+  }
+  ok(subNames.join(', ') === 'Cardiovasculaire, Pharmacologie, Botanique, Hématologie, Immunologie, Biochimie, Parasitologie, Mycologie', `Sous-matières du programme : ${subNames.join(', ')}`);
+  await go('#/matiere/hib');
+  await shot('00-matiere-hib');
 
   await go('#/calendrier');
   const edt = await page.locator('section').last().textContent();
@@ -147,7 +156,10 @@ try {
   ok((await page.textContent('main')).includes('1 objectif réalisé sur 2'), 'Bilan de la semaine');
 
   // ---- Révisions programmées ----
-  await go('#/matieres'); await page.click('.subject-tile >> nth=1');
+  await go('#/matieres'); await page.click('.book >> nth=1');
+  await page.waitForSelector('.mhead');
+  ok((await page.locator('.btn.dark').textContent()).includes('Réviser cette matière'), `Bouton de révision de la matière : ${(await page.locator('.btn.dark').textContent()).trim()}`);
+  await shot('14-matiere-pharmabota');
   await page.waitForSelector('.card[href^="#/cours/"]');
   await page.click('.card[href^="#/cours/"]');
   await page.click('#studied');
@@ -164,7 +176,7 @@ try {
   await page.click('.modal button.primary');
   await page.waitForURL(/sous=\d+/);
   const sousId = page.url().match(/sous=(\d+)/)[1];
-  ok((await page.locator('.subtabs button.active').textContent()).includes('Pneumologie'), 'Sous-matière créée dans la matière');
+  ok((await page.locator('.mhead h1').textContent()).includes('Pneumologie'), 'Sous-matière créée dans la matière');
   await page.click(`a[href^="#/importer?matiere=semio&sous=${sousId}"]`);
   await page.setInputFiles('#file', fx('semio-dyspnee.pdf'));
   await page.waitForSelector('#save', { timeout: 20000 });
@@ -189,7 +201,7 @@ try {
   await page.fill('.modal input', 'Pneumo');
   await page.click('.modal button.primary');
   await page.waitForTimeout(400);
-  ok((await page.locator('.subtabs button.active').textContent()).includes('Pneumo'), 'Sous-matière renommée');
+  ok((await page.locator('.mhead h1').textContent()).trim() === 'Pneumo', 'Sous-matière renommée');
 
   // ---- Accueil rempli ----
   await go('#/accueil');

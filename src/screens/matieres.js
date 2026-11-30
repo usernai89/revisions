@@ -1,24 +1,27 @@
-// Mes matières : les cinq matières du semestre.
+// Mes matières : une « couverture de cahier » par matière, avec ses sous-matières et sa progression.
 import { SUBJECTS, subjectById, daysLabel } from '../core/subjects.js';
 import { subjectProgress } from '../core/planning.js';
 import { db } from '../core/db.js';
-import { icon, esc, pageHeader, bar } from '../ui.js';
+import { icon, esc, pageHeader } from '../ui.js';
 
 export async function render(app) {
-  const progress = await subjectProgress();
-  const subtopics = await db.subtopics.toArray();
-  const subs = (id) => subtopics.filter((t) => t.subjectId === id).sort((a, b) => (b.builtin ? 1 : 0) - (a.builtin ? 1 : 0) || (a.order ?? 0) - (b.order ?? 0) || a.id - b.id).map((t) => t.name);
+  const [progress, subtopics] = await Promise.all([subjectProgress(), db.subtopics.toArray()]);
+  const nSubs = (id) => subtopics.filter((t) => t.subjectId === id).length;
   app.innerHTML = `${pageHeader('Mes matières', { sub: 'Licence 3 – Semestre 5' })}
-  ${progress.map((p) => `
-    <a class="subject-tile" style="--c:${p.subject.color}" href="#/matiere/${p.subject.id}">
-      <span class="grow">
-        <b>${esc(p.subject.name)}</b>
-        <span class="muted small">${daysLabel(p.subject.id)} · ${p.courses} cours · ${p.subject.mode === 'crocs' ? 'CROCS' : 'QCM'} et flashcards</span>
-        ${subs(p.subject.id).length ? `<span class="small" style="display:block;margin-top:4px">${subs(p.subject.id).map((n) => `<span class="tag">${esc(n)}</span>`).join(' ')}</span>` : ''}
-        <span style="display:block;margin-top:8px">${bar(p.percent, p.subject.color)}</span>
-        <span class="small muted">${p.total ? `${p.mastered} notion${p.mastered > 1 ? 's' : ''} maîtrisée${p.mastered > 1 ? 's' : ''} · ${p.toReview} à revoir` : 'Pas encore d’exercices'}</span>
-      </span>${icon('chevron')}
-    </a>`).join('')}
-  <a class="btn primary block" style="margin-top:16px" href="#/importer">${icon('upload')} Importer un cours</a>`;
+  <div class="books">
+    ${progress.map((p) => {
+      const s = p.subject;
+      const n = nSubs(s.id);
+      return `<a class="book" style="--bg:${s.deep}" href="#/matiere/${s.id}" aria-label="${esc(s.name)}">
+        <span class="book-top"><span class="eyebrow">Matière${n ? ` · ${n} sous-matière${n > 1 ? 's' : ''}` : ''}</span>${icon('chevron')}</span>
+        <span class="book-icon">${icon(s.icon)}</span>
+        <span class="book-plate"><b class="book-name">${esc(s.name)}</b><small>${esc(daysLabel(s.id))}</small></span>
+        <span class="book-foot"><span class="book-pill">${p.courses} cours</span><b>${p.percent} %</b></span>
+        <span class="goldbar"><span style="width:${p.percent}%"></span></span>
+      </a>`;
+    }).join('')}
+    <a class="book add" href="#/importer">${icon('upload')}<b>Importer un cours</b><small>PDF, Word ou PowerPoint</small></a>
+  </div>
+  <p class="small muted" style="margin-top:12px">Le pourcentage indique les notions réellement maîtrisées (deux réussites espacées), jamais les cours simplement importés.</p>`;
 }
 export { SUBJECTS, subjectById };

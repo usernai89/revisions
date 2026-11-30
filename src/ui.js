@@ -33,6 +33,10 @@ const P = {
   download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  stethoscope: '<path d="M5 3v5a4.5 4.5 0 0 0 9 0V3"/><path d="M4 3h2M13 3h2"/><path d="M9.5 12.5V15a5 5 0 0 0 10 0v-2"/><circle cx="19.5" cy="11" r="2"/>',
+  pill: '<path d="M10.5 3.5a4.95 4.95 0 0 1 7 7l-7 7a4.95 4.95 0 0 1-7-7z"/><path d="m7 7 7 7"/>',
+  drop: '<path d="M12 2.8c3.6 4.3 6.2 7.7 6.2 11.2a6.2 6.2 0 0 1-12.4 0c0-3.5 2.6-6.9 6.2-11.2z"/><path d="M9.3 14.6a2.8 2.8 0 0 0 2.4 2.6"/>',
+  microscope: '<path d="M4 21h16M7 17.5h6"/><path d="M15 21a6 6 0 0 0-1.6-11.7"/><path d="M8.2 3.4l3.6 1.3-2.4 6.6-3.6-1.3z"/><path d="M8.4 12.7 9 11"/>',
 };
 export function icon(name, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -91,6 +95,17 @@ export function ring(percent, size = 56, color = 'var(--primary)') {
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round"
       stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
     <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" class="ring-txt">${percent}%</text></svg>`;
+}
+
+/**
+ * Barre de progression en trois parties : maîtrisé (plein), en cours (hachuré), pas encore vu (vide).
+ * st = { total, mastered, seen } (voir itemStats).
+ */
+export function segBar(st, color = 'var(--primary)') {
+  const pct = (n) => (st.total ? Math.round((n / st.total) * 1000) / 10 : 0);
+  const m = pct(st.mastered);
+  const s = pct(Math.max(0, st.seen - st.mastered));
+  return `<div class="segbar" role="img" aria-label="${Math.round(m)} % maîtrisé, ${Math.round(s)} % en cours"><span class="seg-m" style="width:${m}%;background:${color}"></span><span class="seg-s" style="width:${s}%;--c:${color}"></span></div>`;
 }
 
 export function bar(percent, color = 'var(--primary)') {

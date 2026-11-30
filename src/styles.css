@@ -303,3 +303,83 @@ details summary { cursor: pointer; font-weight: 800; color: var(--primary); padd
 
 .card.row > .grow > b, .list-item .grow > b, .list-item .grow > span.muted { display: block; }
 .card.row > .grow > span.muted { display: block; }
+
+/* ---------- Matières en « couvertures de cahier » ---------- */
+:root { --gold: #f3c969; --gold-ink: #3a2a05; }
+.books { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.book {
+  position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 250px; padding: 14px 14px 14px 24px;
+  border-radius: 6px 22px 22px 6px; background: var(--bg); color: #fff; text-decoration: none; overflow: hidden;
+  box-shadow: 0 2px 4px rgba(40, 10, 30, .12), 0 10px 24px rgba(40, 10, 30, .14);
+}
+/* dos du cahier : bande plus sombre et couture en pointillés */
+.book::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 12px; background: rgba(0, 0, 0, .22); }
+.book::after { content: ''; position: absolute; top: 10px; bottom: 10px; left: 5px; border-left: 1.5px dashed rgba(255, 255, 255, .45); }
+.book-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.book-top .ico { width: 18px; height: 18px; opacity: .85; flex: none; }
+.eyebrow { font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; opacity: .9; line-height: 1.35; }
+.book-icon {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+  background: rgba(255, 255, 255, .16); border: 1.5px solid rgba(255, 255, 255, .45);
+}
+.book-icon .ico { width: 26px; height: 26px; }
+.book-plate {
+  display: block; background: #fffdf9; color: #2c1f29; border-radius: 6px; padding: 9px 10px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .06);
+}
+.book-name { display: block; font-family: var(--display); font-weight: 600; font-size: 1.04rem; line-height: 1.15; overflow-wrap: break-word; }
+.book-plate small { display: block; color: #7b6976; font-size: .72rem; font-weight: 700; margin-top: 3px; }
+.book-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; gap: 6px; }
+.book-foot b { font-size: 1rem; }
+.book-pill { background: rgba(0, 0, 0, .24); border-radius: 999px; padding: 3px 10px; font-weight: 800; font-size: .82rem; white-space: nowrap; }
+.goldbar { display: block; height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.goldbar span { display: block; height: 100%; min-width: 7px; border-radius: 99px; background: var(--gold); }
+.book.add {
+  grid-column: 1 / -1; min-height: 0; align-items: center; justify-content: center; text-align: center; gap: 4px;
+  background: transparent; color: var(--primary); border: 2px dashed color-mix(in srgb, var(--primary) 45%, transparent);
+  border-radius: 22px; padding: 18px; box-shadow: none;
+}
+.book.add::before, .book.add::after { display: none; }
+.book.add .ico { width: 28px; height: 28px; }
+.book.add small { color: var(--muted); font-weight: 700; }
+
+/* ---------- En-tête d'une matière ---------- */
+.mhead {
+  position: relative; background: var(--bg); color: #fff; border-radius: 8px 24px 24px 8px; padding: 18px 18px 18px 28px;
+  margin-bottom: 14px; overflow: hidden; box-shadow: 0 10px 24px rgba(40, 10, 30, .16);
+}
+.mhead::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 13px; background: rgba(0, 0, 0, .22); }
+.mhead::after { content: ''; position: absolute; top: 10px; bottom: 10px; left: 5.5px; border-left: 1.5px dashed rgba(255, 255, 255, .45); }
+.mhead-top { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.mhead-top .book-icon { width: 60px; height: 60px; flex: none; }
+.mhead-top .book-icon .ico { width: 30px; height: 30px; }
+.mhead h1 { font-size: 1.5rem; margin: 2px 0 4px; color: #fff; }
+.mhead p { margin: 0; opacity: .92; font-weight: 600; }
+.btn.dark { background: #241a21; border-color: #241a21; color: #fff; }
+:root[data-theme="dark"] .btn.dark { background: #f5ebf1; border-color: #f5ebf1; color: #241a21; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.dark { background: #f5ebf1; border-color: #f5ebf1; color: #241a21; } }
+.btn.big { min-height: 58px; font-size: 1.02rem; border-radius: 18px; }
+
+/* ---------- Cartes de sous-matières ---------- */
+.sub-card {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  padding: 16px 16px 16px 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line);
+  border-left: 6px solid var(--c, var(--primary)); text-decoration: none; box-shadow: var(--shadow);
+}
+.sub-card b { display: block; font-size: 1.04rem; font-weight: 800; }
+.sub-card .muted { display: block; margin: 2px 0 8px; }
+.sub-card .ico:last-child { color: var(--muted); width: 20px; height: 20px; }
+.sub-card.none { border-left-style: dashed; }
+.sub-card.add { border: 2px dashed var(--line); background: transparent; box-shadow: none; color: var(--primary); }
+.sub-card.add .ico { width: 24px; height: 24px; }
+.sub-card.add .muted { margin-bottom: 0; }
+.segbar { display: flex; height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.segbar span { display: block; height: 100%; }
+.seg-s { background: repeating-linear-gradient(-45deg, var(--c) 0 3px, transparent 3px 6px); opacity: .85; }
+
+/* ---------- Compteurs sur la barre du bas, bouton « importer » en haut ---------- */
+#tabbar a { position: relative; }
+.tab-badge {
+  position: absolute; top: 0; left: calc(50% + 4px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--gold); color: var(--gold-ink); font-size: .66rem; font-weight: 800; display: grid; place-items: center;
+}

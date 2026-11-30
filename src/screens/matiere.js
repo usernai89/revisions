@@ -3,8 +3,9 @@ import { db, listSubtopics, addSubtopic, renameSubtopic, deleteSubtopic } from '
 import { subjectById, daysLabel } from '../core/subjects.js';
 import { itemStats, revisionsOverview } from '../core/planning.js';
 import { isMastered, needsReview, statusLabel } from '../core/srs.js';
-import { longDate, todayStr, DAY_NAMES } from '../core/dates.js';
-import { icon, esc, pageHeader, bar, empty, plural, queryParams, toast, confirmDialog, promptDialog } from '../ui.js';
+import { longDate, todayStr } from '../core/dates.js';
+import { icon, esc, bar, segBar, empty, plural, queryParams, toast, confirmDialog, promptDialog } from '../ui.js';
+import { pickItems } from './session.js';
 
 const TABS = [['cours', 'Cours'], ['objectifs', 'Objectifs'], ['flashcards', 'Flashcards'], ['exercices', 'Exercices'],
   ['resultats', 'Résultats'], ['historique', 'Historique'], ['notions', 'Notions']];
@@ -98,23 +99,63 @@ export async function render(app, id) {
       <div class="card"><h3>Notions importantes des cours (${notions.length})</h3>${notions.length ? `<ul class="small">${notions.slice(0, 120).map((n) => `<li>${esc(n.text)} <span class="src">${esc(n.loc)}</span></li>`).join('')}</ul>` : '<p class="muted small">Aucune notion repérée.</p>'}</div>`;
   }
 
-  const chip = (val, label, n) => `<button class="${val === sous ? 'active' : ''}" data-sous="${val}">${esc(label)}${n !== undefined ? ` · ${n}` : ''}</button>`;
-  const noneCount = allCourses.filter((c) => !c.subtopicId).length;
-  app.innerHTML = `${pageHeader(s.name, { back: '#/matieres', sub: `${daysLabel(id)} · ${current ? `${esc(current.name)} · ` : ''}${plural(courses.length, 'cours', 'cours')} · ${st.percent} % maîtrisé` })}
-    <div class="sec-head" style="margin-bottom:6px"><h3>Sous-matières</h3><button class="btn sm ghost" id="addSub">${icon('plus')} Ajouter</button></div>
-    <div class="tabs subtabs">${chip('', 'Toutes', allCourses.length)}${subtopics.map((t) => chip(String(t.id), t.name, allCourses.filter((c) => c.subtopicId === t.id).length)).join('')}${subtopics.length && noneCount ? chip('aucune', 'Sans sous-matière', noneCount) : ''}</div>
-    ${!subtopics.length ? '<p class="small muted" style="margin:-6px 0 12px">Crée des sous-matières pour ranger tes cours (ex. : cardiologie, pneumologie…).</p>' : ''}
-    ${current && !current.builtin ? `<div class="row" style="margin:-4px 0 12px"><button class="btn sm soft" id="renSub">${icon('edit')} Renommer</button><button class="btn sm ghost" id="delSub" style="color:var(--danger)">${icon('trash')} Supprimer</button></div>` : ''}
+  // ---------- En-tête : matière, ou sous-matière choisie ----------
+  const inSub = Boolean(sous);
+  const subTitle = current ? current.name : sous === 'aucune' ? 'Sans sous-matière' : null;
+  const reviewScope = { matiere: id, ...(current ? { sous: String(current.id) } : {}) };
+  const scopeQ = `matiere=${id}${current ? `&sous=${current.id}` : ''}`;
+  const exType = s.mode === 'crocs' ? 'croc' : 'qcm';
+  const canReview = !inSub || current; // pas de séance « sans sous-matière »
+  const [dueCards, dueEx] = canReview ? await Promise.all([
+    pickItems('flashcard', { ...reviewScope, mode: 'revision' }),
+    pickItems(exType, { ...reviewScope, mode: 'revision', limitNew: s.mode === 'crocs' ? 15 : 10 }),
+  ]) : [[], []];
+  const nCards = items.filter((i) => i.type === 'flashcard').length;
+  const what = inSub ? 'cette sous-matière' : 'cette matière';
+  const reviewBtn = !canReview ? ''
+    : dueCards.length ? `<a class="btn dark block big" href="#/flashcards?${scopeQ}&mode=revision">${icon('cards')} Réviser ${what} · ${dueCards.length} carte${dueCards.length > 1 ? 's' : ''}</a>`
+    : nCards ? `<a class="btn dark block big" href="#/flashcards?${scopeQ}&mode=tout">${icon('cards')} Tout est à jour · revoir les ${nCards} cartes</a>`
+    : `<a class="btn dark block big" href="#/importer?${scopeQ}">${icon('upload')} Importer un cours pour commencer</a>`;
+  const exHref = s.mode === 'crocs' ? `#/crocs?mode=revision${current ? `&sous=${current.id}` : ''}` : `#/qcm?${scopeQ}&mode=revision`;
+  const subCount = (t) => allCourses.filter((c) => c.subtopicId === t.id).length;
+  const subStats = (pred) => {
+    const cs = new Set(allCourses.filter(pred).map((c) => c.id));
+    return itemStats(allItems.filter((i) => cs.has(i.courseId) || (!i.courseId && pred({ subtopicId: i.subtopicId }))));
+  };
+  const subCard = (href, name, nCourses, stt, extraCls = '') => `<a class="sub-card ${extraCls}" style="--c:${s.color}" href="${href}">
+      <span class="grow"><b>${esc(name)}</b><span class="muted small">${nCourses} cours${stt.total ? ` · ${stt.percent} % maîtrisé` : ''}</span>${segBar(stt, s.deep)}</span>${icon('chevron')}</a>`;
+  const noneCount = allCourses.filter((c) => !c.subtopicId || !subName(c.subtopicId)).length;
+
+  const head = `
+    <header class="page-head"><a class="icon-btn" href="${inSub ? `#/matiere/${id}` : '#/matieres'}" aria-label="Retour">${icon('back')}</a>
+      <div class="ph-text"><p class="muted small" style="margin:0">${inSub ? esc(s.name) : 'Licence 3 · Semestre 5'}</p></div></header>
+    <section class="mhead" style="--bg:${s.deep}">
+      <div class="mhead-top"><span class="book-icon">${icon(s.icon)}</span>
+        <div class="grow"><span class="eyebrow">${inSub ? 'Sous-matière' : `Matière · ${esc(daysLabel(id))}`}</span>
+          <h1>${esc(subTitle || s.name)}</h1>
+          <p>${plural(courses.length, 'cours', 'cours')}${!inSub && subtopics.length ? ` · ${plural(subtopics.length, 'sous-matière')}` : ''} · ${st.percent} % maîtrisé</p></div></div>
+      <span class="goldbar"><span style="width:${st.percent}%"></span></span>
+    </section>
+    ${reviewBtn}
+    <div class="grid2" style="margin:10px 0 22px">
+      ${canReview ? `<a class="btn soft" href="${exHref}">${icon(s.mode === 'crocs' ? 'croc' : 'quiz')} ${s.mode === 'crocs' ? 'CROCS' : 'QCM'} · ${dueEx.length}</a>` : '<span></span>'}
+      <a class="btn soft" href="#/importer?matiere=${id}${current ? `&sous=${current.id}` : ''}">${icon('upload')} Importer${current ? ' ici' : ''}</a>
+    </div>
+    ${current && !current.builtin ? `<div class="row" style="margin:-12px 0 18px"><button class="btn sm soft" id="renSub">${icon('edit')} Renommer</button><button class="btn sm ghost" id="delSub" style="color:var(--danger)">${icon('trash')} Supprimer</button></div>` : ''}
+    ${inSub ? '' : `<section><div class="sec-head"><h2>Sous-matières</h2><span class="muted">${subtopics.length}</span></div>
+      <div class="stack">
+        ${subtopics.map((t) => subCard(`#/matiere/${id}?sous=${t.id}`, t.name, subCount(t), subStats((c) => c.subtopicId === t.id))).join('')}
+        ${subtopics.length && noneCount ? subCard(`#/matiere/${id}?sous=aucune`, 'Sans sous-matière', noneCount, subStats((c) => !c.subtopicId || !subName(c.subtopicId)), 'none') : ''}
+        <button class="sub-card add" id="addSub">${icon('plus')}<span class="grow"><b>Ajouter une sous-matière</b><span class="muted small">Pour ranger tes cours (ex. : neurologique, digestive…)</span></span></button>
+      </div></section>`}
+    <section><div class="sec-head"><h2>${inSub ? 'Contenu' : 'Toute la matière'}</h2></div>`;
+
+  app.innerHTML = `${head}
     <div class="tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" class="${k === tab ? 'active' : ''}" data-tab="${k}">${k === 'exercices' ? exLabel : l}</button>`).join('')}</div>
-    <div class="stack">${body}</div>`;
+    <div class="stack">${body}</div></section>`;
   const nav = (params) => { location.hash = `#/matiere/${id}?${new URLSearchParams({ onglet: tab, ...(sous ? { sous } : {}), ...params })}`; };
   app.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => nav({ onglet: b.dataset.tab })));
-  app.querySelectorAll('[data-sous]').forEach((b) => b.addEventListener('click', () => {
-    const p = new URLSearchParams({ onglet: tab });
-    if (b.dataset.sous) p.set('sous', b.dataset.sous);
-    location.hash = `#/matiere/${id}?${p}`;
-  }));
-  app.querySelector('#addSub').addEventListener('click', async () => {
+  app.querySelector('#addSub')?.addEventListener('click', async () => {
     const name = await promptDialog(`Nouvelle sous-matière (${s.short})`, '');
     if (!name) return;
     try { const nid = await addSubtopic(id, name); toast('Sous-matière créée.'); location.hash = `#/matiere/${id}?onglet=${tab}&sous=${nid}`; } catch (e) { toast(e.message, 'err'); }

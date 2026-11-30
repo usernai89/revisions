@@ -35,22 +35,22 @@ const K = {
 export const SUBJECTS = [
   {
     id: 'semio', name: 'Sémiologie médicale et chirurgicale', short: 'Sémiologie',
-    color: '#b5527f', soft: '#f6e3ec', mode: 'crocs', keywords: K.semio,
+    color: '#b5527f', soft: '#f6e3ec', deep: '#953a64', icon: 'stethoscope', mode: 'crocs', keywords: K.semio,
     subtopics: [{ name: 'Cardiovasculaire', keywords: K.cardiovasculaire }],
   },
   {
     id: 'pharmabota', name: 'Pharmacologie–Botanique', short: 'Pharmaco–Botanique',
-    color: '#7a5bc7', soft: '#ece6f8', mode: 'qcm',
+    color: '#7a5bc7', soft: '#ece6f8', deep: '#5b44a3', icon: 'pill', mode: 'qcm',
     subtopics: [{ name: 'Pharmacologie', keywords: K.pharmacologie }, { name: 'Botanique', keywords: K.botanique }],
   },
   {
     id: 'hib', name: 'Hémato–Immuno–Biochimie', short: 'Hémato–Immuno–Biochimie',
-    color: '#d07a3c', soft: '#fbebdf', mode: 'qcm',
+    color: '#d07a3c', soft: '#fbebdf', deep: '#a9502a', icon: 'drop', mode: 'qcm',
     subtopics: [{ name: 'Hématologie', keywords: K.hematologie }, { name: 'Immunologie', keywords: K.immunologie }, { name: 'Biochimie', keywords: K.biochimie }],
   },
   {
     id: 'parasito', name: 'Parasitologie–Mycologie', short: 'Parasito–Mycologie',
-    color: '#3d7fb8', soft: '#e0ecf7', mode: 'qcm',
+    color: '#3d7fb8', soft: '#e0ecf7', deep: '#2c6390', icon: 'microscope', mode: 'qcm',
     subtopics: [{ name: 'Parasitologie', keywords: K.parasitologie }, { name: 'Mycologie', keywords: K.mycologie }],
   },
 ];
