@@ -15,6 +15,7 @@ export default defineConfig({
       injectManifest: {
         rollupFormat: 'iife',
         globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2,webmanifest}'],
+        globIgnores: ['budget/**'], // Mon Budget a son propre service worker
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
       },
       manifest: {
