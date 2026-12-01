@@ -37,6 +37,12 @@ Pour en ajouter d’autres (par exemple en sémiologie) :
 4. Touche une sous-matière pour ne voir que ses cours, ses flashcards et ses exercices. **Renommer** et **Supprimer** apparaissent quand elle est sélectionnée
    (supprimer une sous-matière ne supprime pas ses cours : ils restent dans la matière).
 
+## 4 ter. Chaque soir : « Ma séance du jour »
+Sur l’accueil, touche **« Ma séance du jour »** : tout ce qu’il y a à faire ce soir s’affiche dans l’ordre
+(révisions de cours, flashcards, CROCS ou QCM, étude de la matière du jour, objectifs) avec une durée estimée.
+Touche **« Continuer »** : à la fin de chaque étape, MedStudy te ramène à ta séance pour la suivante.
+Pour retrouver un cours, une notion ou une question : **Matières → barre de recherche** en haut.
+
 ## 5. Sauvegarder (conseillé une fois par semaine)
 Réglages (roue dentée) → **Sauvegarder** → enregistre le fichier dans Drive ou Fichiers.
 En cas de changement de téléphone : installe MedStudy, puis Réglages → **Restaurer**.

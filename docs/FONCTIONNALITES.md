@@ -16,6 +16,11 @@
 | Répétition espacée : les cartes, QCM et CROCS ratés reviennent ; un cours n’est jamais « maîtrisé » à l’import | ✅ |
 | Révisions programmées des cours (J+1, J+3, J+7, J+14, J+30), passées / du jour / en retard / à venir | ✅ |
 | Objectifs quotidiens cochables, réalisés / non réalisés / %, bilan du jour et de la semaine, report des tâches de la veille | ✅ |
+| **Ma séance du jour** : parcours guidé (révisions de cours, flashcards, CROCS/QCM, étude du jour, objectifs), durée estimée, retour automatique après chaque étape | ✅ |
+| Compteurs identiques partout (accueil, séance, barre du bas, rappels, pages) : ils annoncent exactement ce que la séance présente | ✅ |
+| Programme du jour fidèle à l’emploi du temps : anciennes questions dues de toutes les matières + nouvelles de la matière (et sous-matière) du jour ; le week-end, les matières révisées ce jour-là | ✅ |
+| Recherche (cours, sous-matières, notions, objectifs, questions), sans tenir compte des accents | ✅ |
+| Identité « tracé » : papier ECG, un battement par sous-matière (ou par cours), constantes Maîtrise / À revoir / Régularité | ✅ |
 | Cloche de notifications dans l’appli (matière du jour, séance suivante, cours à réviser, retards, objectifs) | ✅ |
 | Notifications Android (après autorisation) aux heures choisies | ✅ (voir limites) |
 | Installation PWA (manifest, service worker, icône), fonctionnement hors ligne, stockage persistant | ✅ |

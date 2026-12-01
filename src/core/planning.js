@@ -4,6 +4,7 @@ import { db } from './db.js';
 import { todayStr, addDays, weekStart, daysBetween } from './dates.js';
 import { SUBJECTS, dayPlan, nextSessions, subjectById } from './subjects.js';
 import { isMastered, needsReview, isDue, applyGrade } from './srs.js';
+import { counts } from './queue.js';
 
 /** Étapes de révision d'un cours après son apprentissage (en jours). */
 export const REVISION_STEPS = [1, 3, 7, 14, 30];
@@ -51,6 +52,32 @@ export async function gradeItem(item, grade, today = todayStr()) {
   return srs;
 }
 
+/**
+ * Nombre de jours travaillés sur les `days` derniers jours (aujourd'hui compris).
+ * Compte TOUTES les formes de travail : réponses (flashcards, QCM, CROCS), révisions de cours faites,
+ * cours marqués « étudié », et (sans filtre de matière) objectifs cochés.
+ * filter = { courseIds?: Set, subjectId?: string, attempts?: [] (déjà filtrées) }
+ */
+export async function activityDays({ courseIds = null, subjectId = null, attempts = null } = {}, days = 7, today = todayStr()) {
+  const from = addDays(today, -(days - 1));
+  const inRange = (d) => d && d >= from && d <= today;
+  const inScope = (x) => (!courseIds || courseIds.has(x.courseId)) && (!subjectId || x.subjectId === subjectId);
+  const dates = new Set();
+  const att = attempts ?? (await db.attempts.where('date').between(from, today, true, true).toArray()).filter(inScope);
+  att.forEach((a) => inRange(a.date) && dates.add(a.date));
+  (await db.revisions.toArray()).filter((r) => r.status === 'faite' && inRange(r.doneDate) && inScope(r)).forEach((r) => dates.add(r.doneDate));
+  (await db.courses.toArray()).filter((c) => inRange(c.studiedAt) && (!courseIds || courseIds.has(c.id)) && (!subjectId || c.subjectId === subjectId))
+    .forEach((c) => dates.add(c.studiedAt));
+  if (!courseIds && !subjectId) {
+    (await db.goals.toArray()).filter((g) => g.done && g.doneAt).forEach((g) => {
+      const d = new Date(g.doneAt);
+      const ds = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (inRange(ds)) dates.add(ds);
+    });
+  }
+  return dates.size;
+}
+
 /** Statistiques d'une liste d'éléments. */
 export function itemStats(items, today = todayStr()) {
   const usable = items.filter((i) => !i.disabled);
@@ -60,26 +87,6 @@ export function itemStats(items, today = todayStr()) {
   const due = usable.filter((i) => isDue(i.srs, today)).length;
   const total = usable.length;
   return { total, mastered, toReview, seen, due, unseen: total - seen, percent: total ? Math.round((mastered / total) * 100) : 0 };
-}
-
-/** Progression réelle par matière (notions maîtrisées / total). */
-export async function subjectProgress(today = todayStr()) {
-  const [items, courses] = await Promise.all([db.items.toArray(), db.courses.toArray()]);
-  return SUBJECTS.map((s) => ({
-    subject: s,
-    courses: courses.filter((c) => c.subjectId === s.id).length,
-    ...itemStats(items.filter((i) => i.subjectId === s.id), today),
-  }));
-}
-
-/** Éléments à réviser aujourd'hui (programmés et nouveaux), filtrables. */
-export async function dueItems({ type, subjectIds, courseId, includeNew = true, today = todayStr() } = {}) {
-  let list = await db.items.toArray();
-  list = list.filter((i) => !i.disabled && !i.noAnswer);
-  if (type) list = list.filter((i) => i.type === type);
-  if (subjectIds) list = list.filter((i) => subjectIds.includes(i.subjectId));
-  if (courseId) list = list.filter((i) => i.courseId === courseId);
-  return list.filter((i) => isDue(i.srs, today) && (includeNew || i.srs.seen > 0));
 }
 
 /** Révisions de cours : passées, du jour (y compris en retard) et à venir. */
@@ -162,12 +169,13 @@ export async function buildReminders(now = new Date()) {
     });
   }
 
-  const due = (await dueItems({ includeNew: false })).length;
-  if (due) {
+  const c = await counts({ mode: 'jour' });
+  if (c.total) {
+    const parts = [c.flashcard && `${c.flashcard} flashcard${c.flashcard > 1 ? 's' : ''}`, c.croc && `${c.croc} CROCS`, c.qcm && `${c.qcm} QCM`].filter(Boolean);
     out.push({
       key: `${today}:cartes`, kind: 'cartes', level: 'info',
-      title: `${due} question${due > 1 ? 's' : ''} difficile${due > 1 ? 's' : ''} ou à revoir`,
-      body: 'Flashcards, QCM et CROCS programmés pour aujourd’hui.', href: '#/accueil',
+      title: `${c.total} question${c.total > 1 ? 's' : ''} au programme aujourd’hui`,
+      body: `${parts.join(' · ')} : anciennes questions à réviser et nouvelles de la matière du jour.`, href: '#/seance',
     });
   }
 

@@ -73,7 +73,7 @@ db.version(4).stores({}).upgrade(async (tx) => {
 });
 
 /** Crée les sous-matières du programme (Cardiovasculaire, Pharmacologie, Botanique…) si elles n'existent pas encore. */
-db.on('ready', async () => {
+export async function ensureProgramSubtopics() {
   for (const s of SUBJECTS) {
     if (!s.subtopics.length) continue;
     const existing = await db.subtopics.where('subjectId').equals(s.id).toArray();
@@ -83,7 +83,36 @@ db.on('ready', async () => {
       else if (!found.builtin) await db.subtopics.update(found.id, { builtin: true, order });
     }
   }
-});
+}
+db.on('ready', ensureProgramSubtopics);
+
+/**
+ * Après la restauration d'une sauvegarde : remet les données dans l'organisation actuelle,
+ * exactement comme la mise à jour automatique de l'appli (versions 3 et 4 de la base) :
+ *  - anciennes matières (pharmacologie, botanique, immunobiologie) → nouvelles matières et sous-matières ;
+ *  - sous-matières du programme recréées si besoin ;
+ *  - sauvegarde d'avant la sous-matière « Cardiovasculaire » : la sémiologie non rangée y est rangée.
+ */
+export async function normalizeRestored() {
+  const semioSubs = await db.subtopics.where('subjectId').equals('semio').toArray();
+  const beforeCardio = !semioSubs.some((t) => t.builtin && sameName(t.name, 'Cardiovasculaire'));
+  await db.subtopics.toCollection().modify((t) => { if (MOVED[t.subjectId]) t.subjectId = MOVED[t.subjectId][0]; });
+  await ensureProgramSubtopics();
+  const builtinId = async (subjectId, name) => (await db.subtopics.where('subjectId').equals(subjectId).toArray()).find((t) => sameName(t.name, name))?.id ?? null;
+  for (const c of await db.courses.filter((x) => Boolean(MOVED[x.subjectId])).toArray()) {
+    const [subjectId, name] = MOVED[c.subjectId];
+    await db.courses.update(c.id, { subjectId, subtopicId: c.subtopicId || (await builtinId(subjectId, name)) });
+  }
+  for (const t of ['items', 'attempts', 'quizzes', 'revisions']) {
+    await db.table(t).toCollection().modify((x) => { if (MOVED[x.subjectId]) x.subjectId = MOVED[x.subjectId][0]; });
+  }
+  if (beforeCardio) {
+    const cardioId = await builtinId('semio', 'Cardiovasculaire');
+    const valid = new Set((await db.subtopics.where('subjectId').equals('semio').toArray()).map((t) => t.id));
+    await db.courses.where('subjectId').equals('semio').modify((c) => { if (!c.subtopicId || !valid.has(c.subtopicId)) c.subtopicId = cardioId; });
+    await db.items.where('subjectId').equals('semio').modify((i) => { if (!i.courseId && (!i.subtopicId || !valid.has(i.subtopicId))) i.subtopicId = cardioId; });
+  }
+}
 
 /** Sous-matières d'une matière : d'abord celles du programme, puis les tiennes. */
 export async function listSubtopics(subjectId) {

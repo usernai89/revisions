@@ -1,5 +1,5 @@
 // Sauvegarde complète (cours, documents originaux, exercices, résultats, objectifs) dans un fichier .json.
-import { db } from './db.js';
+import { db, normalizeRestored } from './db.js';
 
 const TABLES = ['subtopics', 'courses', 'items', 'attempts', 'quizzes', 'revisions', 'goals', 'notiflog'];
 export const BACKUP_FORMAT = 'medstudy-sauvegarde';
@@ -15,7 +15,7 @@ async function dataUrlToBlob(url) {
 }
 
 export async function exportAll() {
-  const data = { format: BACKUP_FORMAT, version: 1, date: new Date().toISOString(), tables: {} };
+  const data = { format: BACKUP_FORMAT, version: 2, date: new Date().toISOString(), tables: {} };
   for (const t of TABLES) data.tables[t] = await db[t].toArray();
   data.tables.settings = (await db.settings.toArray()).map((s) => (s.key === 'ai' ? { key: 'ai', value: { ...s.value, apiKey: '' } } : s));
   data.files = [];
@@ -36,4 +36,6 @@ export async function importAll(file) {
     for (const s of data.tables.settings || []) await db.settings.put(s.key === 'ai' ? { key: 'ai', value: { ...s.value, apiKey: aiKey } } : s);
     await db.files.bulkAdd(files);
   });
+  // Une sauvegarde faite avec une version plus ancienne de l'appli est remise dans l'organisation actuelle.
+  await normalizeRestored();
 }

@@ -1,28 +1,6 @@
-// Outils communs aux séances (flashcards, QCM, CROCS) : sélection des éléments.
-import { db } from '../core/db.js';
-import { todayStr } from '../core/dates.js';
-import { isDue } from '../core/srs.js';
-
-/** Éléments d'un type, selon matière(s) / cours et mode ('revision' = programmés aujourd'hui, 'tout', 'arevoir'). */
-export async function pickItems(type, { matiere, matieres, cours, sous, mode = 'revision', limitNew = 25 }) {
-  const today = todayStr();
-  let list = await db.items.where('type').equals(type).toArray();
-  list = list.filter((i) => !i.disabled && !i.noAnswer);
-  if (cours) list = list.filter((i) => i.courseId === Number(cours));
-  else if (sous) {
-    const ids = new Set((await db.courses.where('subtopicId').equals(Number(sous)).toArray()).map((c) => c.id));
-    list = list.filter((i) => ids.has(i.courseId) || (!i.courseId && i.subtopicId === Number(sous)));
-  }
-  else if (matiere) list = list.filter((i) => i.subjectId === matiere);
-  else if (matieres) { const set = matieres.split(','); list = list.filter((i) => set.includes(i.subjectId)); }
-  if (mode === 'arevoir') return list.filter((i) => i.srs.seen > 0 && i.srs.lastGrade !== 2);
-  if (mode === 'tout') return list.sort((a, b) => a.srs.due.localeCompare(b.srs.due));
-  // Révision du jour : d'abord les anciennes questions dues (difficiles d'abord), puis des nouvelles.
-  const due = list.filter((i) => isDue(i.srs, today));
-  const old = due.filter((i) => i.srs.seen > 0).sort((a, b) => (a.srs.lastGrade ?? 3) - (b.srs.lastGrade ?? 3) || a.srs.due.localeCompare(b.srs.due));
-  const fresh = due.filter((i) => !i.srs.seen).slice(0, limitNew);
-  return [...old, ...fresh];
-}
+// Outils communs aux séances (flashcards, QCM, CROCS).
+// La sélection des questions est dans core/queue.js (même logique pour les séances et les compteurs).
+export { pickItems } from '../core/queue.js';
 
 /**
  * Liste « par sous-matière et par cours » (pages Flashcards, QCM) :
@@ -40,12 +18,23 @@ export function groupedCourseLinks({ courses, subtopics, count, extra = () => 0,
     cs.forEach((c) => out.push(row(hrefCourse(c.id), `   ${c.title}`, count(c.id))));
   }
   const rest = withItems.filter((c) => !subtopics.some((t) => t.id === c.subtopicId));
-  if (rest.length && out.length) out.push('<li class="list-item small muted"><b>Sans sous-matière</b></li>');
+  if (rest.length && out.length) out.push('<li class="list-item small muted"><b>Autres cours</b></li>');
   rest.forEach((c) => out.push(row(hrefCourse(c.id), c.title, count(c.id))));
   return out.join('');
 }
 
-export function scopeLabel({ matiere, matieres, cours, sous }, courses, subjectById, subtopics = []) {
+/** Où revenir à la fin d'une séance : la séance du jour, le cours ou la sous-matière d'origine. */
+export function backFrom(q, fallback) {
+  if (q.retour === 'seance') return '#/seance';
+  if (q.cours) return `#/cours/${q.cours}`;
+  if (q.sous && q.matiere) return `#/matiere/${q.matiere}?sous=${q.sous}`;
+  return fallback;
+}
+/** Libellé du bouton de fin de séance. */
+export const endLabel = (q) => (q.retour === 'seance' ? 'Retour à ma séance' : 'Terminer');
+
+export function scopeLabel({ matiere, matieres, cours, sous, mode }, courses, subjectById, subtopics = []) {
+  if (mode === 'jour' && !cours && !sous && !matiere && !matieres) return 'Programme du jour';
   if (cours) return courses.find((c) => c.id === Number(cours))?.title ?? 'Cours';
   if (sous) return subtopics.find((t) => t.id === Number(sous))?.name ?? 'Sous-matière';
   if (matiere) return subjectById(matiere)?.name;

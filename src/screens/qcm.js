@@ -4,7 +4,8 @@ import { SUBJECTS, subjectById } from '../core/subjects.js';
 import { itemStats, gradeItem } from '../core/planning.js';
 import { todayStr, longDate } from '../core/dates.js';
 import { icon, esc, pageHeader, queryParams, empty, sourceTag, shuffled, plural } from '../ui.js';
-import { pickItems, scopeLabel, groupedCourseLinks } from './session.js';
+import { pickItems, scopeLabel, groupedCourseLinks, backFrom, endLabel } from './session.js';
+import { QCM_SERIES } from '../core/queue.js';
 
 const QCM_SUBJECTS = SUBJECTS.filter((s) => s.mode === 'qcm');
 
@@ -20,16 +21,21 @@ export async function render(app) {
 }
 
 async function renderHome(app) {
-  const [items, courses, quizzes, subtopics] = await Promise.all([db.items.where('type').equals('qcm').toArray(), db.courses.toArray(), db.quizzes.orderBy('ts').reverse().toArray(), db.subtopics.toArray()]);
+  const [items, courses, quizzes, subtopics, todayQueue, perSubject] = await Promise.all([
+    db.items.where('type').equals('qcm').toArray(), db.courses.toArray(), db.quizzes.orderBy('ts').reverse().toArray(), db.subtopics.toArray(),
+    pickItems('qcm', { mode: 'jour' }),
+    Promise.all(QCM_SUBJECTS.map((s) => pickItems('qcm', { matiere: s.id, mode: 'revision' }))),
+  ]);
+  const series = (list) => Math.min(QCM_SERIES, list.length);
   const last = quizzes.slice(0, 12).reverse();
   app.innerHTML = `${pageHeader('QCM', { sub: 'Générés à partir de tes cours, avec correction justifiée' })}
-    <a class="btn primary block" style="margin-bottom:14px" href="#/qcm?mode=revision">${icon('quiz')} Série du jour (questions à revoir + nouvelles)</a>
-    ${QCM_SUBJECTS.map((s) => {
+    <a class="btn primary block" style="margin-bottom:14px" href="#/qcm?mode=jour">${icon('quiz')} Série du jour · ${series(todayQueue)} question${series(todayQueue) > 1 ? 's' : ''}</a>
+    ${QCM_SUBJECTS.map((s, k) => {
       const st = itemStats(items.filter((i) => i.subjectId === s.id));
       const cs = courses.filter((c) => c.subjectId === s.id && items.some((i) => i.courseId === c.id));
       return `<div class="card" style="border-left:5px solid ${s.color}">
         <div class="row between"><b>${esc(s.name)}</b><span class="small muted">${st.total} QCM · ${st.mastered} maîtrisés</span></div>
-        ${st.total ? `<div class="row" style="margin-top:10px"><a class="btn sm primary" href="#/qcm?matiere=${s.id}&mode=revision">Série du jour</a><a class="btn sm soft" href="#/qcm?matiere=${s.id}&mode=tout&n=20">20 questions</a>${st.toReview ? `<a class="btn sm warn" href="#/qcm?matiere=${s.id}&mode=arevoir">${st.toReview} à revoir</a>` : ''}</div>
+        ${st.total ? `<div class="row" style="margin-top:10px"><a class="btn sm primary" href="#/qcm?matiere=${s.id}&mode=revision">Série · ${series(perSubject[k])}</a><a class="btn sm soft" href="#/qcm?matiere=${s.id}&mode=tout&n=20">20 questions</a>${st.toReview ? `<a class="btn sm warn" href="#/qcm?matiere=${s.id}&mode=arevoir">${st.toReview} à revoir</a>` : ''}</div>
         ${cs.length ? `<details style="margin-top:6px"><summary class="small">Par sous-matière et par cours</summary><ul class="list">${groupedCourseLinks({
           courses: cs, subtopics: subtopics.filter((t) => t.subjectId === s.id), esc, icon,
           count: (cid) => items.filter((i) => i.courseId === cid).length,
@@ -45,15 +51,15 @@ async function renderHome(app) {
 
 async function renderSession(app, q) {
   const mode = q.mode || 'tout';
-  const n = Number(q.n) || 10;
+  const n = Number(q.n) || QCM_SERIES;
   const courses = await db.courses.toArray();
   let pool = await pickItems('qcm', { ...q, mode, limitNew: n });
   if (mode === 'tout') pool = shuffled(pool);
   const series = pool.slice(0, n);
   const label = scopeLabel(q, courses, subjectById, await db.subtopics.toArray());
-  const back = q.cours ? `#/cours/${q.cours}` : q.matiere && q.sous ? `#/matiere/${q.matiere}?sous=${q.sous}` : '#/qcm';
+  const back = backFrom(q, '#/qcm');
   if (!series.length) {
-    app.innerHTML = `${pageHeader('QCM', { back, sub: esc(label) })}${empty(mode === 'revision' ? 'Aucun QCM à faire aujourd’hui ici.' : 'Aucun QCM disponible ici.', `<a class="btn soft" href="#/qcm">Retour aux QCM</a>`)}`;
+    app.innerHTML = `${pageHeader('QCM', { back, sub: esc(label) })}${empty(mode === 'revision' || mode === 'jour' ? 'Aucun QCM au programme aujourd’hui ici.' : 'Aucun QCM disponible ici.', `<a class="btn soft" href="${back}">${q.retour === 'seance' ? 'Retour à ma séance' : 'Retour'}</a>`)}`;
     return;
   }
   const details = [];
@@ -108,7 +114,7 @@ async function renderSession(app, q) {
         <p class="small muted">Les questions ratées reviendront dès demain dans tes révisions.</p>
         <a class="btn primary block" href="#/qcm?correction=${id}">Revoir la correction</a>
         <button class="btn soft block" id="again">${icon('refresh')} Refaire une série</button>
-        <a class="btn ghost block" href="#/qcm">Retour aux QCM</a>
+        <a class="btn ghost block" href="${back}">${q.retour === 'seance' ? 'Retour à ma séance' : 'Retour'}</a>
       </div>`;
     app.querySelector('#again').addEventListener('click', () => renderSession(app, q));
   };
