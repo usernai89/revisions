@@ -9,6 +9,14 @@ qui fonctionne **hors ligne** et garde toutes les données **sur le téléphone*
 - Guide d’installation sur le Samsung Galaxy A52 : [docs/GUIDE-INSTALLATION.md](docs/GUIDE-INSTALLATION.md)
 - Fonctionnalités terminées et limites : [docs/FONCTIONNALITES.md](docs/FONCTIONNALITES.md)
 
+## Autre application hébergée ici : Mon Budget FCFA
+
+Application **indépendante** de MedStudy (icône, données et fonctionnement hors ligne séparés),
+simplement publiée sur le même site : https://usernai89.github.io/revisions/budget/
+
+Tout son code est dans `public/budget/` (une seule page `index.html`, son manifeste, ses icônes et son `sw.js`).
+Après une modification, changer `VERSION` dans `public/budget/sw.js` pour que les téléphones reçoivent la mise à jour.
+
 ## Les matières, sous-matières et l’emploi du temps
 
 | Matière | Sous-matières | Exercices |

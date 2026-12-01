@@ -1,6 +1,6 @@
 // Service worker de Mon Budget : permet d'ouvrir l'appli sans connexion.
 // Changer VERSION à chaque modification des fichiers pour forcer la mise à jour.
-const VERSION = 'mon-budget-v2';
+const VERSION = 'mon-budget-v3';
 const FILES = [
   './',
   './index.html',
