@@ -4,8 +4,9 @@ import { SUBJECTS, subjectById } from '../core/subjects.js';
 import { itemStats, markCourseStudied, completeRevision } from '../core/planning.js';
 import { moveCourse, addItems } from '../core/courses.js';
 import { statusLabel } from '../core/srs.js';
-import { longDate, relativeDay, todayStr } from '../core/dates.js';
-import { icon, esc, pageHeader, subjectChip, bar, confirmDialog, toast, queryParams, plural, promptDialog } from '../ui.js';
+import { longDate, relativeDay, todayStr, shortDate } from '../core/dates.js';
+import { icon, esc, pageHeader, subjectChip, confirmDialog, toast, queryParams, plural, promptDialog, ecg, vital } from '../ui.js';
+import { pickItems, sessionSize } from '../core/queue.js';
 import { statusTag, localDate } from './matiere.js';
 
 export async function render(app, id) {
@@ -27,16 +28,29 @@ export async function render(app, id) {
   const ex = s.mode === 'crocs' ? 'croc' : 'qcm';
   const exLabel = s.mode === 'crocs' ? 'CROCS' : 'QCM';
   const byType = (t) => items.filter((i) => i.type === t);
+  const [dueCards, nEx] = await Promise.all([pickItems('flashcard', { cours: id, mode: 'revision' }), sessionSize(ex, { cours: id, mode: 'revision' })]);
+  const nextRev = revs.filter((r) => r.status === 'prevue').sort((a, b) => a.date.localeCompare(b.date))[0];
+  const nextVital = c.status !== 'etudie' ? vital('Prochaine révision', '—', 'à planifier')
+    : nextRev ? vital('Prochaine révision', nextRev.label, ` · ${nextRev.date <= today ? (nextRev.date < today ? 'en retard' : 'aujourd’hui') : shortDate(nextRev.date)}`)
+    : vital('Révisions', '✓', 'terminées');
+  const stOf = (t) => itemStats(byType(t));
 
   app.innerHTML = `${pageHeader(c.title, { back: `#/matiere/${s.id}${sub ? `?sous=${sub.id}` : ''}`, sub: `${subjectChip(s)}${sub ? ` <span class="tag">${esc(sub.name)}</span>` : ''} ${statusTag(c, st)}` })}
-  <section class="card stack">
-    <div class="row between small"><span class="muted">${esc(c.fileName)} · ${c.pageCount} ${c.fileType === 'pptx' ? 'diapositive' : c.fileType === 'pdf' ? 'page' : 'partie'}${c.pageCount > 1 ? 's' : ''}</span><span class="muted">importé le ${longDate(localDate(c.createdAt), false)}</span></div>
-    <div><div class="row between small"><b>Progression réelle</b><span class="muted">${st.mastered}/${st.total} maîtrisés · ${st.toReview} à revoir</span></div>${bar(st.percent, s.color)}</div>
+  <section class="monitor ecg-paper" style="--c:${s.deep}">
+    <p class="small muted" style="margin:0 0 10px">${esc(c.fileName)} · ${c.pageCount} ${c.fileType === 'pptx' ? 'diapositive' : c.fileType === 'pdf' ? 'page' : 'partie'}${c.pageCount > 1 ? 's' : ''} · importé le ${longDate(localDate(c.createdAt), false)}</p>
+    <div class="vitals">${vital('Maîtrise', st.percent, '%')}${vital('À revoir', st.toReview)}${nextVital}</div>
+    <div class="ecg-wrap">${ecg([{ value: stOf('flashcard').percent / 100, label: 'Flashcards' }, { value: stOf(ex).percent / 100, label: exLabel }], { title: `${st.mastered} questions maîtrisées sur ${st.total}` })}</div>
+    <p class="legend">${st.mastered}/${st.total} questions maîtrisées. Les battements montrent les flashcards et les ${exLabel} du cours : plus ils sont amples, plus c’est maîtrisé.</p>
+  </section>
+  <div style="--c:${s.deep};--c2:${s.color}">${dueCards.length
+    ? `<a class="btn start block" href="#/flashcards?cours=${id}&mode=revision">${icon('play')} Réviser ce cours · ${plural(dueCards.length, 'carte')}</a>`
+    : nEx ? `<a class="btn start block" href="#/${ex === 'croc' ? 'crocs' : 'qcm'}?cours=${id}&mode=revision">${icon('play')} Réviser ce cours · ${nEx} ${exLabel}</a>` : ''}</div>
+  <section class="card stack" style="margin-top:10px">
     <div class="grid2">
-      <a class="btn soft" href="#/flashcards?cours=${id}&mode=tout">${icon('cards')} Flashcards (${byType('flashcard').length})</a>
-      <a class="btn soft" href="#/${ex === 'croc' ? 'crocs' : 'qcm'}?cours=${id}">${icon(ex === 'croc' ? 'croc' : 'quiz')} ${exLabel} (${byType(ex).length})</a>
+      <a class="btn soft" href="#/flashcards?cours=${id}&mode=tout">${icon('cards')} Flashcards · ${byType('flashcard').length}</a>
+      <a class="btn soft" href="#/${ex === 'croc' ? 'crocs' : 'qcm'}?cours=${id}">${icon(ex === 'croc' ? 'croc' : 'quiz')} ${exLabel} · ${byType(ex).length}</a>
       <a class="btn soft" href="#/cours/${id}?vue=lecture">${icon('eye')} Lire le cours</a>
-      ${file ? `<button class="btn soft" id="orig">${icon('file')} Document original</button>` : '<span></span>'}
+      ${file ? `<button class="btn soft" id="orig" title="Ouvrir le document original">${icon('file')} Fichier ${esc(String(c.fileType || '').toUpperCase())}</button>` : '<span></span>'}
     </div>
   </section>
 

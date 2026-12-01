@@ -3,6 +3,7 @@ import { db } from '../core/db.js';
 import { todayStr, addDays, weekStart, parseDateStr, longDate, relativeDay, DAY_NAMES } from '../core/dates.js';
 import { dayPlan, subjectById, SESSION, WEEK } from '../core/subjects.js';
 import { revisionsOverview, completeRevision } from '../core/planning.js';
+import { counts } from '../core/queue.js';
 import { icon, esc, pageHeader, queryParams, toast } from '../ui.js';
 
 export async function render(app) {
@@ -17,7 +18,9 @@ export async function render(app) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const plan = dayPlan(sel);
   const revOf = (d) => allRevs.filter((r) => (r.status === 'prevue' ? r.date : r.doneDate) === d);
-  const dueOn = items.filter((i) => !i.noAnswer && (i.srs.seen > 0) && i.srs.due === sel).length;
+  // Aujourd'hui : le programme du jour (comme la séance). Autre jour : questions déjà vues prévues ce jour-là.
+  const todayC = sel === today ? await counts({ mode: 'jour' }) : null;
+  const dueOn = sel > today ? items.filter((i) => !i.noAnswer && !i.disabled && i.srs.seen > 0 && i.srs.due === sel).length : 0;
 
   const revRow = (r) => {
     const c = courses.find((x) => x.id === r.courseId); const s = subjectById(r.subjectId);
@@ -42,7 +45,8 @@ export async function render(app) {
       <p>${esc(plan.label)}</p>
       <p class="small muted">${icon('clock')} ${SESSION.label}${plan.bilan ? ' · bilan hebdomadaire' : ''}</p>
       ${revOf(sel).length ? `<ul class="list">${revOf(sel).map(revRow).join('')}</ul>` : '<p class="small muted">Aucune révision de cours programmée ce jour.</p>'}
-      ${dueOn ? `<p class="small">${dueOn} question${dueOn > 1 ? 's' : ''} difficile${dueOn > 1 ? 's' : ''} ou à revoir programmée${dueOn > 1 ? 's' : ''} ce jour.</p>` : ''}
+      ${todayC ? `<p class="small">Au programme : ${todayC.flashcard} flashcard${todayC.flashcard > 1 ? 's' : ''}${todayC.croc ? ` · ${todayC.croc} CROCS` : ''}${todayC.qcm ? ` · ${todayC.qcm} QCM` : ''}.</p><a class="btn sm primary" href="#/seance">${icon('play')} Ma séance du jour</a>` : ''}
+      ${dueOn ? `<p class="small">${dueOn} question${dueOn > 1 ? 's' : ''} déjà vue${dueOn > 1 ? 's' : ''} à réviser ce jour-là (si tout est fait d’ici là).</p>` : ''}
     </div>
 
     <section style="margin-top:18px"><div class="sec-head"><h2>Mes révisions</h2></div>

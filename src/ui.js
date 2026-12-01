@@ -34,6 +34,7 @@ const P = {
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
   stethoscope: '<path d="M5 3v5a4.5 4.5 0 0 0 9 0V3"/><path d="M4 3h2M13 3h2"/><path d="M9.5 12.5V15a5 5 0 0 0 10 0v-2"/><circle cx="19.5" cy="11" r="2"/>',
   pill: '<path d="M10.5 3.5a4.95 4.95 0 0 1 7 7l-7 7a4.95 4.95 0 0 1-7-7z"/><path d="m7 7 7 7"/>',
   drop: '<path d="M12 2.8c3.6 4.3 6.2 7.7 6.2 11.2a6.2 6.2 0 0 1-12.4 0c0-3.5 2.6-6.9 6.2-11.2z"/><path d="M9.3 14.6a2.8 2.8 0 0 0 2.4 2.6"/>',

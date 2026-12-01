@@ -5,7 +5,7 @@ import { itemStats, gradeItem } from '../core/planning.js';
 import { addItems } from '../core/courses.js';
 import { statusLabel, isMastered } from '../core/srs.js';
 import { icon, esc, pageHeader, queryParams, empty, toast, plural } from '../ui.js';
-import { pickItems } from './session.js';
+import { pickItems, endLabel } from './session.js';
 
 const answerHtml = (c) => (c.noAnswer
   ? `<div class="notice">${icon('alert')}<span>${esc(c.answerNote)}</span></div>`
@@ -29,12 +29,14 @@ async function renderList(app, q) {
   const items = (await db.items.where('type').equals('croc').toArray()).filter((i) => i.subjectId === 'semio' && (!(q.sous || q.cours) || shown.has(i.courseId)));
   const st = itemStats(items.filter((i) => !i.noAnswer));
   const back = q.cours ? `#/cours/${q.cours}` : null;
+  const scoped = Boolean(q.cours || q.sous);
+  const startN = (await pickItems('croc', scoped ? { cours: q.cours, sous: q.sous, mode: 'revision' } : { mode: 'jour' })).length;
 
   app.innerHTML = `${pageHeader(q.cours ? `CROCS · ${courses[0]?.title ?? ''}` : currentSub ? `CROCS · ${currentSub.name}` : 'CROCS', { back, sub: `${esc(semio.name)} · questions-réponses tirées de tes objectifs` })}
     ${!q.cours && subtopics.length ? `<div class="tabs subtabs"><button class="${q.sous ? '' : 'active'}" data-sous="">Toutes</button>${subtopics.map((t) => `<button class="${String(t.id) === q.sous ? 'active' : ''}" data-sous="${t.id}">${esc(t.name)}</button>`).join('')}</div>` : ''}
     <div class="stats3" style="margin-bottom:12px"><div class="stat"><b>${st.total}</b><span>CROCS</span></div><div class="stat"><b>${st.mastered}</b><span>maîtrisés</span></div><div class="stat"><b>${st.toReview}</b><span>à revoir</span></div></div>
     <div class="row" style="margin-bottom:14px">
-      <a class="btn primary grow" href="#/crocs?mode=revision${q.cours ? `&cours=${q.cours}` : q.sous ? `&sous=${q.sous}` : ''}">${icon('croc')} Réviser les CROCS du jour</a>
+      <a class="btn primary grow" href="#/crocs?${scoped ? `mode=revision${q.cours ? `&cours=${q.cours}` : `&sous=${q.sous}`}` : 'mode=jour'}">${icon('croc')} ${scoped ? 'Réviser ces CROCS' : 'CROCS du jour'} · ${startN}</a>
       <button class="btn soft" id="toggleAll">${icon('eye')} Tout afficher</button>
     </div>
     ${courses.length ? courses.map((c) => {
@@ -76,19 +78,21 @@ async function renderList(app, q) {
 }
 
 async function renderSession(app, q) {
-  const queue = await pickItems('croc', { ...q, matiere: q.cours || q.sous ? undefined : 'semio', limitNew: 15 });
-  const back = q.cours ? `#/crocs?cours=${q.cours}` : q.sous ? `#/crocs?sous=${q.sous}` : '#/crocs';
+  const daily = q.mode === 'jour' && !q.cours && !q.sous;
+  const queue = await pickItems('croc', daily ? { mode: 'jour' } : { ...q, matiere: q.cours || q.sous ? undefined : 'semio' });
+  const back = q.retour === 'seance' ? '#/seance' : q.cours ? `#/crocs?cours=${q.cours}` : q.sous ? `#/crocs?sous=${q.sous}` : '#/crocs';
+  const heading = daily ? 'CROCS du jour' : 'CROCS à réviser';
   const total = queue.length;
   let mastered = 0; let review = 0;
-  if (!total) { app.innerHTML = `${pageHeader('CROCS du jour', { back })}${empty('Aucun CROCS à réviser aujourd’hui.', '<a class="btn soft" href="#/crocs">Voir tous les CROCS</a>')}`; return; }
+  if (!total) { app.innerHTML = `${pageHeader(heading, { back })}${empty('Aucun CROCS au programme aujourd’hui ici.', `<a class="btn soft" href="${back}">${q.retour === 'seance' ? 'Retour à ma séance' : 'Voir tous les CROCS'}</a>`)}`; return; }
   const draw = () => {
     if (!queue.length) {
       app.innerHTML = `${pageHeader('Séance terminée', { back })}<div class="card stack"><div class="grid2"><div class="stat"><b>${mastered}</b><span>maîtrisées</span></div><div class="stat"><b>${review}</b><span>à revoir</span></div></div>
-        <p class="small muted">Les questions à revoir sont programmées pour tes prochaines révisions.</p><a class="btn primary block" href="${back}">Terminer</a></div>`;
+        <p class="small muted">Les questions à revoir sont programmées pour tes prochaines révisions.</p><a class="btn primary block" href="${back}">${endLabel(q)}</a></div>`;
       return;
     }
     const c = queue[0];
-    app.innerHTML = `${pageHeader('CROCS du jour', { back, sub: plural(queue.length, 'question restante', 'questions restantes') })}
+    app.innerHTML = `${pageHeader(heading, { back, sub: plural(queue.length, 'question restante', 'questions restantes') })}
       <div class="card croc stack">
         ${c.objective ? `<div class="objective-title" style="margin-top:0">Objectif : ${esc(c.objective)}</div>` : ''}
         <p class="q" style="font-size:1.08rem">${esc(c.prompt)}</p>

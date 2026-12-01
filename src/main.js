@@ -7,7 +7,7 @@ import '@fontsource/fraunces/latin-600.css';
 import './styles.css';
 import { icon } from './ui.js';
 import { getSetting } from './core/db.js';
-import { dueItems } from './core/planning.js';
+import { counts } from './core/queue.js';
 import { initNotifications, refreshBell } from './notify.js';
 
 import * as accueil from './screens/accueil.js';
@@ -22,6 +22,7 @@ import * as crocs from './screens/crocs.js';
 import * as objectifs from './screens/objectifs.js';
 import * as notifications from './screens/notifications.js';
 import * as reglages from './screens/reglages.js';
+import * as seance from './screens/seance.js';
 
 const TABS = [
   ['accueil', 'home', 'Accueil'], ['matieres', 'book', 'Matières'], ['calendrier', 'calendar', 'Calendrier'],
@@ -30,6 +31,7 @@ const TABS = [
 
 const ROUTES = [
   [/^accueil$/, accueil, 'accueil'],
+  [/^seance$/, seance, 'accueil'],
   [/^matieres$/, matieres, 'matieres'],
   [/^matiere\/(\w+)$/, matiere, 'matieres'],
   [/^cours\/(\d+)$/, cours, 'matieres'],
@@ -78,16 +80,16 @@ async function router() {
   refreshTabBadges();
 }
 
-/** Compteurs sur la barre du bas : questions déjà vues à revoir aujourd'hui. */
+/** Compteurs sur la barre du bas : questions au programme du jour (exactement ce que la séance présente). */
 async function refreshTabBadges() {
   try {
-    const due = await dueItems({ includeNew: false });
+    const c = await counts({ mode: 'jour' });
     for (const [tab, type] of [['flashcards', 'flashcard'], ['qcm', 'qcm'], ['crocs', 'croc']]) {
       const a = document.querySelector(`#tabbar a[data-tab="${tab}"]`);
       if (!a) continue;
       a.querySelector('.tab-badge')?.remove();
-      const n = due.filter((i) => i.type === type).length;
-      if (n) a.insertAdjacentHTML('beforeend', `<span class="tab-badge" aria-label="${n} à revoir">${n > 99 ? '99+' : n}</span>`);
+      const n = c[type];
+      if (n) a.insertAdjacentHTML('beforeend', `<span class="tab-badge" aria-label="${n} au programme aujourd’hui">${n > 99 ? '99+' : n}</span>`);
     }
   } catch (e) { console.warn(e); }
 }

@@ -30,6 +30,15 @@ Tu peux ajouter tes propres sous-matières dans chaque matière.
 | Samedi | Révisions du lundi au mercredi |
 | Dimanche | Révisions du jeudi et du vendredi + bilan hebdomadaire |
 
+## Ce qu’on trouve dans l’appli
+
+- **Ma séance du jour** : le programme de la soirée, étape par étape (révisions de cours, flashcards, CROCS/QCM,
+  étude du jour, objectifs), avec une durée estimée.
+- **Mes matières** : une bande de papier ECG par matière ; chaque battement est une sous-matière, d’autant plus
+  ample qu’elle est maîtrisée. Recherche dans tous les cours.
+- **Page matière / sous-matière / cours** : un « moniteur » (Maîtrise, À revoir, Régularité) et un bouton pour réviser.
+- Les compteurs (accueil, séance, barre du bas, rappels) viennent tous de la même file de révision (`src/core/queue.js`).
+
 ## Pour développer
 
 Il faut Node.js 20 ou plus.

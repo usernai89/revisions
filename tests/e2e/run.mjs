@@ -158,10 +158,54 @@ try {
   await go('#/objectifs?vue=semaine');
   ok((await page.textContent('main')).includes('1 objectif réalisé sur 2'), 'Bilan de la semaine');
 
+  // ---- Compteurs identiques partout + séance du jour guidée ----
+  await go('#/accueil');
+  const homeTotal = Number(((await page.locator('.btn.start').textContent()).match(/(\d+) question/) || [0, 0])[1]);
+  await go('#/seance');
+  const seanceTotal = Number((await page.locator('.monitor .vital b').first().textContent()).trim());
+  ok(homeTotal === seanceTotal && homeTotal > 0, `Même nombre de questions sur l’accueil et la séance du jour (${homeTotal} / ${seanceTotal})`);
+  ok(await page.locator('.step').count() >= 4, `Séance du jour : ${await page.locator('.step').count()} étapes`);
+  await shot('15-seance');
+  const badgeOf = async (tab) => {
+    const b = page.locator(`#tabbar a[data-tab="${tab}"] .tab-badge`);
+    return (await b.count()) ? Number(await b.textContent()) : 0;
+  };
+  const fcBadge = await badgeOf('flashcards');
+  await page.click('a[href="#/flashcards?mode=jour&retour=seance"] >> nth=0');
+  await page.waitForSelector('#flip');
+  const remaining = Number(((await page.locator('.page-head .muted').textContent()).match(/(\d+) carte/) || [0, 0])[1]);
+  ok(remaining === fcBadge, `Compteur Flashcards = séance (${fcBadge} / ${remaining})`);
+  for (let k = 0; k < 80 && (await page.locator('#flip').count()); k++) {
+    await page.click('#flip'); await page.waitForTimeout(470); await page.click('[data-g="2"]'); await page.waitForTimeout(120);
+  }
+  await page.waitForSelector('text=Retour à ma séance');
+  await page.click('text=Retour à ma séance');
+  await page.waitForURL(/#\/seance$/);
+  await page.waitForTimeout(400);
+  ok(await page.locator('.step.done', { hasText: 'Flashcards du jour' }).count() === 1, 'Étape « Flashcards du jour » terminée, retour à la séance');
+  ok(await badgeOf('flashcards') === 0, 'Compteur Flashcards remis à zéro');
+  await go('#/qcm');
+  const qcmHome = await page.locator('a[href="#/qcm?mode=jour"]').textContent();
+  const nSerie = Number((qcmHome.match(/(\d+) question/) || [0, 0])[1]);
+  if (nSerie) {
+    await page.click('a[href="#/qcm?mode=jour"]');
+    await page.waitForSelector('#validate');
+    const head = await page.locator('.page-head h1').textContent();
+    ok(head.trim() === `Question 1 / ${nSerie}`, `Série du jour annoncée = série présentée (${nSerie} · « ${head.trim()} »)`);
+  } else ok(true, 'Pas de QCM au programme aujourd’hui (jour sans QCM)');
+
+  // ---- Recherche ----
+  await go('#/matieres');
+  await page.fill('#q', 'biodisponibilite');
+  await page.waitForTimeout(400);
+  const found = await page.locator('#results').textContent();
+  ok(found.includes('Pharmacocinétique') && found.includes('Questions'), 'Recherche sans accents : cours et questions trouvés');
+  await shot('16-recherche');
+
   // ---- Révisions programmées ----
   await go('#/matieres'); await page.click('.strip >> nth=1');
   await page.waitForSelector('.monitor');
-  ok((await page.locator('.btn.start').textContent()).includes('Démarrer la révision'), `Bouton de révision de la matière : ${(await page.locator('.btn.start').textContent()).trim()}`);
+  ok(/Démarrer la révision · \d+ carte|Tout est à jour/.test(await page.locator('.btn.start').textContent()), `Bouton de révision de la matière : ${(await page.locator('.btn.start').textContent()).trim()}`);
   ok((await page.locator('.monitor .vital small').allTextContents()).join('|') === 'Maîtrise|À revoir|Régularité', 'Moniteur : maîtrise, à revoir, régularité');
   await shot('14-matiere-pharmabota');
   await page.waitForSelector('.card[href^="#/cours/"]');
@@ -194,7 +238,7 @@ try {
   const inSub = await page.locator('.card[href^="#/cours/"] b').allTextContents();
   ok(inSub.length === 1 && inSub[0] === 'Dyspnée (pneumologie)', `Matière filtrée par sous-matière : ${inSub.join(', ')}`);
   await go('#/matiere/semio');
-  ok(await page.locator('.objective-title', { hasText: 'Pneumologie' }).count() === 1 && await page.locator('.objective-title', { hasText: 'Sans sous-matière' }).count() === 1, 'Cours regroupés par sous-matière');
+  ok(await page.locator('.objective-title', { hasText: 'Pneumologie' }).count() === 1 && await page.locator('.objective-title', { hasText: 'Autres cours' }).count() === 1, 'Cours regroupés par sous-matière');
   await shot('13-sous-matieres');
   await go(`#/crocs?sous=${sousId}`);
   ok(await page.locator('section.card h2').count() === 1, 'CROCS filtrés par sous-matière');

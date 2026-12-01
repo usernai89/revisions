@@ -4,7 +4,7 @@ import { SUBJECTS, subjectById } from '../core/subjects.js';
 import { itemStats, gradeItem } from '../core/planning.js';
 import { addItems } from '../core/courses.js';
 import { icon, esc, pageHeader, queryParams, toast, empty, sourceTag, plural } from '../ui.js';
-import { pickItems, scopeLabel, groupedCourseLinks } from './session.js';
+import { pickItems, scopeLabel, groupedCourseLinks, backFrom, endLabel } from './session.js';
 
 export async function render(app) {
   const q = queryParams();
@@ -14,17 +14,21 @@ export async function render(app) {
 }
 
 async function renderHome(app) {
-  const [items, courses, subtopics] = await Promise.all([db.items.where('type').equals('flashcard').toArray(), db.courses.toArray(), db.subtopics.toArray()]);
+  const [items, courses, subtopics, todayQueue, perSubject] = await Promise.all([
+    db.items.where('type').equals('flashcard').toArray(), db.courses.toArray(), db.subtopics.toArray(),
+    pickItems('flashcard', { mode: 'jour' }),
+    Promise.all(SUBJECTS.map((s) => pickItems('flashcard', { matiere: s.id, mode: 'revision' }))),
+  ]);
   app.innerHTML = `${pageHeader('Flashcards', { sub: 'Recto : question · Verso : réponse du cours' })}
-    <div class="row" style="margin-bottom:14px"><a class="btn primary grow" href="#/flashcards?mode=revision">${icon('cards')} Réviser les cartes du jour</a>
+    <div class="row" style="margin-bottom:14px"><a class="btn primary grow" href="#/flashcards?mode=jour">${icon('cards')} Cartes du jour · ${todayQueue.length}</a>
     <a class="btn soft" href="#/flashcards?creer=1">${icon('plus')} Créer</a></div>
-    ${SUBJECTS.map((s) => {
+    ${SUBJECTS.map((s, k) => {
       const list = items.filter((i) => i.subjectId === s.id);
       const st = itemStats(list);
       const cs = courses.filter((c) => c.subjectId === s.id);
       return `<div class="card" style="border-left:5px solid ${s.color}">
-        <div class="row between"><b>${esc(s.name)}</b><span class="small muted">${st.total} cartes · ${st.due} du jour</span></div>
-        ${st.total ? `<div class="row" style="margin-top:10px"><a class="btn sm primary" href="#/flashcards?matiere=${s.id}&mode=revision">Réviser</a><a class="btn sm soft" href="#/flashcards?matiere=${s.id}&mode=tout">Toutes</a>${st.toReview ? `<a class="btn sm warn" href="#/flashcards?matiere=${s.id}&mode=arevoir">${st.toReview} à revoir</a>` : ''}</div>
+        <div class="row between"><b>${esc(s.name)}</b><span class="small muted">${st.total} cartes · ${st.mastered} maîtrisée${st.mastered > 1 ? 's' : ''}</span></div>
+        ${st.total ? `<div class="row" style="margin-top:10px"><a class="btn sm primary" href="#/flashcards?matiere=${s.id}&mode=revision">Réviser · ${perSubject[k].length}</a><a class="btn sm soft" href="#/flashcards?matiere=${s.id}&mode=tout">Toutes</a>${st.toReview ? `<a class="btn sm warn" href="#/flashcards?matiere=${s.id}&mode=arevoir">${st.toReview} à revoir</a>` : ''}</div>
         <details style="margin-top:6px"><summary class="small">Par sous-matière et par cours</summary><ul class="list">${groupedCourseLinks({
           courses: cs, subtopics: subtopics.filter((t) => t.subjectId === s.id), esc, icon,
           count: (cid) => list.filter((i) => i.courseId === cid).length,
@@ -39,13 +43,13 @@ async function renderSession(app, q) {
   const mode = q.mode || 'tout';
   const [courses, queue] = await Promise.all([db.courses.toArray(), pickItems('flashcard', { ...q, mode })]);
   const title = scopeLabel(q, courses, subjectById, await db.subtopics.toArray());
-  const back = q.cours ? `#/cours/${q.cours}` : '#/flashcards';
+  const back = backFrom(q, '#/flashcards');
   const total = queue.length;
   const results = { 0: 0, 1: 0, 2: 0 };
   let flipped = false;
 
   if (!total) {
-    app.innerHTML = `${pageHeader('Flashcards', { back, sub: esc(title) })}${empty(mode === 'revision' ? 'Aucune carte à réviser aujourd’hui ici. Bravo !' : 'Aucune carte ici.', `<a class="btn soft" href="#/flashcards?creer=1${q.matiere ? `&matiere=${q.matiere}` : ''}${q.sous ? `&sous=${q.sous}` : ''}">${icon('plus')} Créer une flashcard</a>`)}`;
+    app.innerHTML = `${pageHeader('Flashcards', { back, sub: esc(title) })}${empty(mode === 'revision' || mode === 'jour' ? 'Aucune carte au programme aujourd’hui ici. Bravo !' : 'Aucune carte ici.', `<a class="btn soft" href="#/flashcards?creer=1${q.matiere ? `&matiere=${q.matiere}` : ''}${q.sous ? `&sous=${q.sous}` : ''}">${icon('plus')} Créer une flashcard</a>`)}`;
     return;
   }
 
@@ -54,7 +58,7 @@ async function renderSession(app, q) {
       app.innerHTML = `${pageHeader('Séance terminée', { back, sub: esc(title) })}
         <div class="card stack"><div class="stats3"><div class="stat"><b>${results[2]}</b><span>je savais</span></div><div class="stat"><b>${results[1]}</b><span>difficiles</span></div><div class="stat"><b>${results[0]}</b><span>à revoir</span></div></div>
         <p class="small muted">Les cartes difficiles et non sues reviendront dans tes prochaines révisions.</p>
-        <a class="btn primary block" href="${back}">Terminer</a></div>`;
+        <a class="btn primary block" href="${back}">${endLabel(q)}</a></div>`;
       return;
     }
     const card = queue[0];
