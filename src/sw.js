@@ -8,7 +8,8 @@ self.skipWaiting();
 clientsClaim();
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
-registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')));
+// /budget/ est une autre appli (Mon Budget) avec son propre service worker : on ne l'intercepte pas.
+registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/\/budget(\/|$)/] }));
 
 async function checkReminders() {
   for (const slot of await pendingSlots(new Date())) await sendSlot(self.registration, slot);
