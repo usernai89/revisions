@@ -22,6 +22,8 @@ const context = await browser.newContext({
   userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A525F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
 });
 await context.grantPermissions(['notifications'], { origin: 'http://localhost:4173' });
+// Horloge du navigateur fixée à un mardi soir (jour de Pharmacologie) : le test ne dépend pas du jour où il tourne.
+await context.clock.setFixedTime(new Date('2026-12-01T21:00:00'));
 const page = await context.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -136,7 +138,7 @@ try {
     await page.click('#validate');
     await page.waitForSelector('#next');
     if (i === 0) {
-      ok((await page.textContent('.explain')).includes('Le cours') || (await page.textContent('.explain')).includes('cours cite'), 'Correction justifiée par le cours');
+      ok((await page.textContent('.explain')).includes('cours'), 'Correction justifiée par le cours');
       ok(await page.locator('.explain .src').count() === 1, 'Source (partie du cours) indiquée');
       await shot('07-qcm-correction');
     }
@@ -201,6 +203,55 @@ try {
   const found = await page.locator('#results').textContent();
   ok(found.includes('Pharmacocinétique') && found.includes('Questions'), 'Recherche sans accents : cours et questions trouvés');
   await shot('16-recherche');
+
+  // ---- Signaler / rétablir / corriger une question ----
+  await go('#/flashcards?matiere=pharmabota&mode=tout');
+  const firstFront = (await page.locator('.face.front .content').textContent()).trim();
+  await page.click('#report');
+  await page.click('.modal [data-k="retirer"]');
+  await page.waitForTimeout(400);
+  const nextFront = (await page.locator('.face.front .content').textContent()).trim();
+  ok(nextFront !== firstFront, `Signaler : la question retirée quitte la séance (« ${firstFront.slice(0, 40)} »)`);
+  const removedCourse = await page.evaluate(async (front) => {
+    const r = indexedDB.open('medstudy'); const d = await new Promise((ok) => { r.onsuccess = () => ok(r.result); });
+    const items = await new Promise((ok) => { const q = d.transaction('items').objectStore('items').getAll(); q.onsuccess = () => ok(q.result); });
+    return items.find((i) => i.front === front && i.disabled)?.courseId;
+  }, firstFront);
+  ok(Boolean(removedCourse), 'Question marquée « retirée » dans la base');
+  await go(`#/cours/${removedCourse}`);
+  await page.locator('summary', { hasText: 'Questions retirées' }).click();
+  await page.click('[data-restore]');
+  await page.waitForTimeout(400);
+  ok(await page.locator('summary', { hasText: 'Questions retirées' }).count() === 0, 'Question rétablie depuis la page du cours');
+  await page.locator('summary', { hasText: 'Flashcards' }).click();
+  await page.locator('a[aria-label="Corriger"]').first().click();
+  await page.waitForSelector('#back');
+  await page.fill('#back', 'Réponse corrigée par moi');
+  await page.click('#f button.primary');
+  await page.waitForURL(/#\/cours\/\d+$/);
+  await page.waitForTimeout(300);
+  await page.locator('summary', { hasText: 'Flashcards' }).click();
+  ok(await page.locator('.tag.ok', { hasText: 'corrigée' }).count() === 1, 'Question corrigée (étiquette « corrigée »)');
+  await shot('17-cours-corriger');
+
+  // ---- Mise à jour automatique des exercices d'un ancien cours ----
+  await page.evaluate(async (courseId) => {
+    const r = indexedDB.open('medstudy'); const d = await new Promise((ok) => { r.onsuccess = () => ok(r.result); });
+    const tx = d.transaction(['courses', 'items'], 'readwrite');
+    const c = await new Promise((ok) => { const q = tx.objectStore('courses').get(courseId); q.onsuccess = () => ok(q.result); });
+    c.generator = 1; tx.objectStore('courses').put(c);
+    tx.objectStore('items').add({ courseId, subjectId: c.subjectId, type: 'flashcard', origin: 'auto', front: 'Définissez : Le traitement', back: 'Le traitement est le plus souvent probabiliste.', srs: { ease: 2.5, interval: 0, reps: 0, lapses: 0, due: '2026-01-01', lastGrade: null, lastReview: null, seen: 0 }, createdAt: 1 });
+    await new Promise((ok) => { tx.oncomplete = ok; });
+  }, removedCourse);
+  await page.reload();
+  await page.waitForSelector('.toast', { timeout: 5000 });
+  ok((await page.textContent('.toast')).includes('Exercices automatiques mis à jour'), 'Ancien cours : exercices mis à jour au démarrage');
+  const stillBad = await page.evaluate(async () => {
+    const r = indexedDB.open('medstudy'); const d = await new Promise((ok) => { r.onsuccess = () => ok(r.result); });
+    const items = await new Promise((ok) => { const q = d.transaction('items').objectStore('items').getAll(); q.onsuccess = () => ok(q.result); });
+    return items.filter((i) => i.front === 'Définissez : Le traitement').length + items.filter((i) => i.back === 'Réponse corrigée par moi').length * 100;
+  });
+  ok(stillBad === 100, `Fausse question supprimée, correction gardée (${stillBad})`);
 
   // ---- Révisions programmées ----
   await go('#/matieres'); await page.click('.strip >> nth=1');

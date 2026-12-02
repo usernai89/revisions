@@ -69,6 +69,22 @@ export function confirmDialog(message, { ok = 'Confirmer', cancel = 'Annuler', d
   });
 }
 
+/** Fenêtre de choix : renvoie la clé choisie, ou null. choices = [{ key, label, kind? }] */
+export function choiceDialog(message, choices, detail = '') {
+  return new Promise((resolve) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-back';
+    wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><p>${esc(message)}</p>${detail ? `<p class="small muted" style="margin-top:-8px">${esc(detail)}</p>` : ''}
+      <div class="stack">${choices.map((c) => `<button class="btn block ${c.kind || 'soft'}" data-k="${esc(c.key)}">${esc(c.label)}</button>`).join('')}
+      <button class="btn ghost block" data-k="">Annuler</button></div></div>`;
+    wrap.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-k]');
+      if (b || e.target === wrap) { wrap.remove(); resolve(b?.dataset.k || null); }
+    });
+    document.body.appendChild(wrap);
+  });
+}
+
 /** Fenêtre de saisie (remplace prompt(), en français). Renvoie le texte ou null. */
 export function promptDialog(title, value = '', { ok = 'Enregistrer' } = {}) {
   return new Promise((resolve) => {

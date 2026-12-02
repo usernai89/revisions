@@ -9,6 +9,9 @@
 | Import **PDF, DOCX, PPTX** depuis le téléphone ; document original conservé (ouvrable / téléchargeable) | ✅ |
 | Lecture réelle du contenu ; repérage du titre, de la matière (ou demande si incertaine), des objectifs, des notions | ✅ |
 | Flashcards, QCM, CROCS **construits uniquement à partir du cours**, réponses = citations exactes avec page / diapositive / partie | ✅ |
+| Générateur fiable : vraies définitions seulement (pas « X est le plus souvent… »), rubriques toujours rattachées à leur sujet (« Ascaridiose : agent pathogène ? »), titres nettoyés (numérotation, majuscules), tableaux exploités, QCM fabriqués seulement de façons sûres (tableaux, listes opposées, définitions), CROCS avec la partie complète du cours | ✅ |
+| « Signaler une erreur » pendant les révisions (retirer ou corriger la question), questions retirées rétablissables, correction respectée par les mises à jour | ✅ |
+| Exercices des cours déjà importés mis à jour automatiquement quand le générateur s’améliore (progression gardée pour les questions identiques) | ✅ |
 | Objectif non traité dans le cours → signalé, aucune réponse inventée ; fichier illisible → échec signalé, aucun exercice | ✅ |
 | Sémiologie : CROCS seulement (questions par objectif, réponse masquable, maîtrisée / à revoir) ; pas de QCM | ✅ |
 | QCM (4 autres matières) : une ou plusieurs bonnes réponses, correction, justification, score sur 20, historique, refaire | ✅ |
@@ -35,8 +38,10 @@ objectifs, révisions, notification, mode hors ligne). Le test sur ton propre t�
    MedStudy envoie les rappels à l’heure exacte quand elle est ouverte ou récemment utilisée ; appli fermée, Chrome la réveille
    périodiquement (synchronisation en arrière-plan, fréquence décidée par Chrome) et les rappels en attente partent alors, parfois en retard.
    Des rappels à la minute près appli fermée demanderaient un serveur d’envoi (« push »), qui n’est pas installé.
-2. **Génération sans IA** : elle repose sur la structure du cours (définitions « X est… », « Terme : … », listes à puces, titres, objectifs).
-   Un cours rédigé en longs paragraphes donnera moins de questions. C’est voulu : mieux vaut moins de questions que des questions inventées.
+2. **Génération sans IA** : elle repose sur la structure du cours (définitions, « Rubrique : valeur », listes, tableaux, titres, objectifs).
+   Un cours rédigé en longs paragraphes donnera moins de questions. C’est voulu : mieux vaut moins de questions que des questions fausses.
+   Si une question te paraît incorrecte : bouton **« Signaler une erreur »** (la retirer ou la corriger).
+   Un objectif que le cours ne traite pas clairement est signalé « non traité » : tu peux en rédiger la réponse (bouton « Modifier »).
 3. **IA facultative** (Réglages) : nécessite Internet et **ta propre clé Claude (Anthropic)**, facturée par Anthropic. Chaque question doit citer
    le cours mot pour mot, sinon elle est rejetée automatiquement. Non testée avec une vraie clé (aucune clé disponible ici).
 4. **Documents scannés** (images) : pas de reconnaissance de caractères ; l’import est signalé comme illisible.

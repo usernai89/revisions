@@ -5,6 +5,7 @@ import { itemStats, gradeItem } from '../core/planning.js';
 import { addItems } from '../core/courses.js';
 import { icon, esc, pageHeader, queryParams, toast, empty, sourceTag, plural } from '../ui.js';
 import { pickItems, scopeLabel, groupedCourseLinks, backFrom, endLabel } from './session.js';
+import { reportItem } from './report.js';
 
 export async function render(app) {
   const q = queryParams();
@@ -15,7 +16,7 @@ export async function render(app) {
 
 async function renderHome(app) {
   const [items, courses, subtopics, todayQueue, perSubject] = await Promise.all([
-    db.items.where('type').equals('flashcard').toArray(), db.courses.toArray(), db.subtopics.toArray(),
+    db.items.where('type').equals('flashcard').filter((i) => !i.disabled).toArray(), db.courses.toArray(), db.subtopics.toArray(),
     pickItems('flashcard', { mode: 'jour' }),
     Promise.all(SUBJECTS.map((s) => pickItems('flashcard', { matiere: s.id, mode: 'revision' }))),
   ]);
@@ -70,7 +71,8 @@ async function renderSession(app, q) {
         <div class="face front"><span class="lbl">Recto · question</span><div class="content">${esc(card.front)}</div><span class="small muted">${esc(c?.title || 'Carte personnelle')}</span></div>
         <div class="face back"><span class="lbl">Verso · réponse</span><div class="content">${esc(card.back)}</div>${sourceTag(card.source)}</div>
       </div></div>
-      <div id="actions"><button class="btn primary block" id="flip">${icon('flip')} Retourner la carte</button></div>`;
+      <div id="actions"><button class="btn primary block" id="flip">${icon('flip')} Retourner la carte</button></div>
+      <div class="row" style="justify-content:center;margin-top:8px"><button class="btn sm ghost report" id="report">${icon('alert')} Signaler une erreur</button></div>`;
     const flipCard = () => {
       flipped = !flipped;
       app.querySelector('#flash').classList.toggle('flipped', flipped);
@@ -82,6 +84,9 @@ async function renderSession(app, q) {
     };
     app.querySelector('#flash').addEventListener('click', flipCard);
     app.querySelector('#flip').addEventListener('click', flipCard);
+    app.querySelector('#report').addEventListener('click', async () => {
+      if ((await reportItem(card)) === 'retiree') { queue.shift(); draw(); }
+    });
   };
 
   const grade = async (g) => {

@@ -3,6 +3,7 @@ import { db, deleteCourse, getSetting, listSubtopics, addSubtopic } from '../cor
 import { SUBJECTS, subjectById } from '../core/subjects.js';
 import { itemStats, markCourseStudied, completeRevision } from '../core/planning.js';
 import { moveCourse, addItems } from '../core/courses.js';
+import { regenerateCourse } from '../core/regenerate.js';
 import { statusLabel } from '../core/srs.js';
 import { longDate, relativeDay, todayStr, shortDate } from '../core/dates.js';
 import { icon, esc, pageHeader, subjectChip, confirmDialog, toast, queryParams, plural, promptDialog, ecg, vital } from '../ui.js';
@@ -27,7 +28,9 @@ export async function render(app, id) {
   const today = todayStr();
   const ex = s.mode === 'crocs' ? 'croc' : 'qcm';
   const exLabel = s.mode === 'crocs' ? 'CROCS' : 'QCM';
-  const byType = (t) => items.filter((i) => i.type === t);
+  const byType = (t) => items.filter((i) => i.type === t && !i.disabled);
+  const removedItems = items.filter((i) => i.disabled);
+  const editHref = (i) => `#/question/${i.id}?retour=${encodeURIComponent(`#/cours/${id}`)}`;
   const [dueCards, nEx] = await Promise.all([pickItems('flashcard', { cours: id, mode: 'revision' }), sessionSize(ex, { cours: id, mode: 'revision' })]);
   const nextRev = revs.filter((r) => r.status === 'prevue').sort((a, b) => a.date.localeCompare(b.date))[0];
   const nextVital = c.status !== 'etudie' ? vital('Prochaine révision', '—', 'à planifier')
@@ -86,9 +89,14 @@ export async function render(app, id) {
         const list = byType(t);
         const lbl = t === 'flashcard' ? 'Flashcards' : exLabel;
         return `<details><summary>${lbl} (${list.length})</summary>${list.length ? `<ul class="list">${list.map((i) => `
-          <li class="list-item small"><span class="grow">${esc(i.front || i.prompt)}${i.noAnswer ? ' <span class="tag warn">non traité dans le cours</span>' : ''} <span class="tag">${statusLabel(i.srs)}</span>${i.origin === 'ia' ? ' <span class="tag">IA vérifiée</span>' : i.origin === 'manuel' ? ' <span class="tag">perso</span>' : ''}</span>
+          <li class="list-item small"><span class="grow">${esc(i.front || i.prompt)}${i.noAnswer ? ' <span class="tag warn">non traité dans le cours</span>' : ''} <span class="tag">${statusLabel(i.srs)}</span>${i.origin === 'ia' ? ' <span class="tag">IA vérifiée</span>' : i.origin === 'manuel' ? ' <span class="tag">perso</span>' : ''}${i.edited ? ' <span class="tag ok">corrigée</span>' : ''}</span>
+          <a class="icon-btn" href="${editHref(i)}" aria-label="Corriger">${icon('edit')}</a>
           <button class="icon-btn" data-del="${i.id}" aria-label="Supprimer">${icon('trash')}</button></li>`).join('')}</ul>` : '<p class="muted small">Aucun.</p>'}</details>`;
       }).join('')}
+      ${removedItems.length ? `<details><summary>Questions retirées (${removedItems.length})</summary><ul class="list">${removedItems.map((i) => `
+          <li class="list-item small"><span class="grow muted">${esc(i.front || i.prompt)}</span><button class="btn sm soft" data-restore="${i.id}">${icon('refresh')} Rétablir</button></li>`).join('')}</ul></details>` : ''}
+      ${c.readable ? `<button class="btn soft block" id="regen">${icon('refresh')} Refaire les exercices automatiques</button>
+        <p class="small muted">Avec le générateur le plus récent. Ta progression est gardée pour les questions identiques ; tes corrections et les questions que tu as retirées sont respectées.</p>` : ''}
       ${ai?.enabled && ai?.apiKey && c.readable ? `<button class="btn soft block" id="ai">${icon('sparkle')} Compléter avec l’IA (à partir du cours uniquement)</button><p class="small muted" id="aimsg">Nécessite Internet. Chaque question est vérifiée : sa citation doit figurer mot pour mot dans le cours, sinon elle est rejetée.</p>` : ''}
     </div>
   </section>
@@ -113,6 +121,17 @@ export async function render(app, id) {
     render(app, id);
   }));
   app.querySelector('#orig')?.addEventListener('click', () => openOriginal(file));
+  app.querySelectorAll('[data-restore]').forEach((b) => b.addEventListener('click', async () => {
+    await db.items.update(Number(b.dataset.restore), { disabled: undefined });
+    toast('Question rétablie.');
+    render(app, id);
+  }));
+  app.querySelector('#regen')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    const r = await regenerateCourse(id);
+    toast(`Exercices refaits : ${r.kept} gardés, ${r.added} nouveaux, ${r.removed} retirés.`);
+    render(app, id);
+  });
   app.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     if (!(await confirmDialog('Supprimer cet exercice ?', { ok: 'Supprimer', danger: true }))) return;
     await db.items.delete(Number(b.dataset.del));

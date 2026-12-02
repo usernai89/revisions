@@ -86,7 +86,7 @@ export function search(query, { courses, items, subtopics }) {
     if (why !== null) courseHits.push({ c, why, where: where(c) });
   }
   const subHits = subtopics.filter((t) => hit(t.name)).map((t) => ({ t, subject: subjectById(t.subjectId) }));
-  const itemHits = items.filter((i) => hit(`${i.front || i.prompt || ''} ${i.objective || ''}`)).slice(0, 12)
+  const itemHits = items.filter((i) => !i.disabled && hit(`${i.front || i.prompt || ''} ${i.objective || ''}`)).slice(0, 12)
     .map((i) => ({ i, course: courses.find((c) => c.id === i.courseId) }));
   return { courseHits: courseHits.slice(0, 10), subHits, itemHits };
 }

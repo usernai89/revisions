@@ -5,6 +5,7 @@ import { subjectById } from './subjects.js';
 import { extractFile } from '../import/index.js';
 import { readability, detectTitle, detectSubject } from '../analyze/analyze.js';
 import { generateAll } from '../analyze/generate.js';
+import { GENERATOR_VERSION, regenerateCourse } from './regenerate.js';
 
 /** Étape 1 : lire et analyser le fichier (rien n'est encore enregistré). */
 export async function analyzeFile(file, onProgress) {
@@ -32,7 +33,7 @@ export async function saveCourse(analysis, { title, subjectId, subtopicId = null
       title: title.trim() || analysis.title, subjectId, subtopicId: subtopicId || null, fileName: analysis.file.name, fileType: analysis.kind,
       fileSize: analysis.file.size, pageCount: analysis.pageCount ?? analysis.segments.length,
       segments: analysis.segments, objectives: gen.objectives, notions: gen.notions,
-      report: gen.report, readable: analysis.readable.ok, status: 'importe', studiedAt: null, createdAt: now,
+      report: gen.report, readable: analysis.readable.ok, status: 'importe', studiedAt: null, createdAt: now, generator: GENERATOR_VERSION,
     });
     await db.files.put({ courseId: id, name: analysis.file.name, type: analysis.file.type || mimeOf(analysis.kind), blob: analysis.file });
     await db.items.bulkAdd(gen.items.map((it) => ({ ...it, origin: it.origin || 'auto', courseId: id, subjectId, srs: newSrs(), createdAt: now })));
@@ -47,25 +48,20 @@ export async function addItems(courseId, subjectId, items) {
   return db.items.bulkAdd(items.map((it) => ({ origin: 'manuel', ...it, courseId, subjectId, srs: newSrs(), createdAt: now })));
 }
 
-/** Change la matière d'un cours et régénère ses exercices automatiques selon la nouvelle matière. */
+/** Change la matière d'un cours et refait ses exercices automatiques selon la nouvelle matière. */
 export async function moveCourse(courseId, subjectId) {
-  const course = await db.courses.get(courseId);
   const subject = subjectById(subjectId);
-  const gen = course.readable ? generateAll(course.segments, subject.mode, course.title) : null;
   await db.transaction('rw', db.courses, db.items, db.revisions, db.attempts, db.quizzes, async () => {
-    await db.items.where('courseId').equals(courseId).filter((i) => i.origin === 'auto').delete();
+    // Type d'exercice qui n'existe pas dans la nouvelle matière (QCM ↔ CROCS) : retiré.
+    const wrongType = subject.mode === 'crocs' ? 'qcm' : 'croc';
+    await db.items.where('courseId').equals(courseId).filter((i) => (i.origin || 'auto') === 'auto' && i.type === wrongType).delete();
     await db.items.where('courseId').equals(courseId).modify({ subjectId });
     await db.revisions.where('courseId').equals(courseId).modify({ subjectId });
     await db.attempts.where('courseId').equals(courseId).modify({ subjectId });
     await db.quizzes.where('courseId').equals(courseId).modify({ subjectId });
-    const update = { subjectId, subtopicId: null }; // les sous-matières sont propres à chaque matière
-    if (gen) {
-      Object.assign(update, { objectives: gen.objectives, notions: gen.notions, report: gen.report });
-      const now = Date.now();
-      await db.items.bulkAdd(gen.items.map((it) => ({ ...it, origin: 'auto', courseId, subjectId, srs: newSrs(), createdAt: now })));
-    }
-    await db.courses.update(courseId, update);
+    await db.courses.update(courseId, { subjectId, subtopicId: null }); // les sous-matières sont propres à chaque matière
   });
+  await regenerateCourse(courseId);
 }
 
 function mimeOf(kind) {

@@ -6,6 +6,7 @@ import { addItems } from '../core/courses.js';
 import { statusLabel, isMastered } from '../core/srs.js';
 import { icon, esc, pageHeader, queryParams, empty, toast, plural } from '../ui.js';
 import { pickItems, endLabel } from './session.js';
+import { reportItem } from './report.js';
 
 const answerHtml = (c) => (c.noAnswer
   ? `<div class="notice">${icon('alert')}<span>${esc(c.answerNote)}</span></div>`
@@ -26,7 +27,7 @@ async function renderList(app, q) {
   if (q.sous) courses = courses.filter((c) => c.subtopicId === Number(q.sous));
   const currentSub = subtopics.find((t) => String(t.id) === q.sous);
   const shown = new Set(courses.map((c) => c.id));
-  const items = (await db.items.where('type').equals('croc').toArray()).filter((i) => i.subjectId === 'semio' && (!(q.sous || q.cours) || shown.has(i.courseId)));
+  const items = (await db.items.where('type').equals('croc').toArray()).filter((i) => !i.disabled && i.subjectId === 'semio' && (!(q.sous || q.cours) || shown.has(i.courseId)));
   const st = itemStats(items.filter((i) => !i.noAnswer));
   const back = q.cours ? `#/cours/${q.cours}` : null;
   const scoped = Boolean(q.cours || q.sous);
@@ -51,7 +52,9 @@ async function renderList(app, q) {
             <div class="row between"><span class="q grow">${esc(i.prompt)}</span><span class="tag ${isMastered(i.srs) ? 'ok' : i.srs.seen ? 'warn' : ''}">${i.noAnswer ? 'non traité' : statusLabel(i.srs)}</span></div>
             <button class="btn sm ghost reveal" style="padding:0;margin-top:6px">${icon('eye')} Afficher la réponse</button>
             <div class="answer hidden">${answerHtml(i)}
-              ${i.noAnswer ? '' : `<div class="row" style="margin-top:10px"><button class="btn sm ok" data-g="2">${icon('check')} Maîtrisée</button><button class="btn sm warn" data-g="0">${icon('refresh')} À revoir</button></div>`}</div>
+              ${i.noAnswer ? `<a class="btn sm soft" style="margin-top:10px" href="#/question/${i.id}?retour=${encodeURIComponent(location.hash)}">${icon('edit')} Rédiger la réponse à partir du cours</a>`
+                : `<div class="row" style="margin-top:10px"><button class="btn sm ok" data-g="2">${icon('check')} Maîtrisée</button><button class="btn sm warn" data-g="0">${icon('refresh')} À revoir</button>
+                <a class="btn sm ghost" href="#/question/${i.id}?retour=${encodeURIComponent(location.hash)}" aria-label="Corriger cette question">${icon('edit')} Corriger</a></div>`}</div>
           </div>`).join('')}`).join('')}
       </section>`;
     }).join('') : empty('Aucun cours de sémiologie importé.', `<a class="btn primary" href="#/importer?matiere=semio">${icon('upload')} Importer un cours de sémiologie</a>`)}`;
@@ -100,7 +103,11 @@ async function renderSession(app, q) {
         <button class="btn primary block" id="show">${icon('eye')} Afficher la réponse</button>
         <div class="answer hidden" id="ans">${answerHtml(c)}</div>
         <div class="grid2 hidden" id="grade"><button class="btn warn" data-g="0">${icon('refresh')} À revoir</button><button class="btn ok" data-g="2">${icon('check')} Maîtrisée</button></div>
+        <div class="row" style="justify-content:center"><button class="btn sm ghost report" id="report">${icon('alert')} Signaler une erreur</button></div>
       </div>`;
+    app.querySelector('#report').addEventListener('click', async () => {
+      if ((await reportItem(c)) === 'retiree') { queue.shift(); draw(); }
+    });
     app.querySelector('#show').addEventListener('click', (e) => { e.target.closest('button').classList.add('hidden'); app.querySelector('#ans').classList.remove('hidden'); app.querySelector('#grade').classList.remove('hidden'); });
     app.querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', async () => {
       const g = Number(b.dataset.g);
