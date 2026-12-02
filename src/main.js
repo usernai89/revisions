@@ -5,7 +5,8 @@ import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import '@fontsource/fraunces/latin-600.css';
 import './styles.css';
-import { icon } from './ui.js';
+import { icon, toast } from './ui.js';
+import { regenerateOutdated } from './core/regenerate.js';
 import { getSetting } from './core/db.js';
 import { counts } from './core/queue.js';
 import { initNotifications, refreshBell } from './notify.js';
@@ -23,6 +24,7 @@ import * as objectifs from './screens/objectifs.js';
 import * as notifications from './screens/notifications.js';
 import * as reglages from './screens/reglages.js';
 import * as seance from './screens/seance.js';
+import * as question from './screens/question.js';
 
 const TABS = [
   ['accueil', 'home', 'Accueil'], ['matieres', 'book', 'Matières'], ['calendrier', 'calendar', 'Calendrier'],
@@ -32,6 +34,7 @@ const TABS = [
 const ROUTES = [
   [/^accueil$/, accueil, 'accueil'],
   [/^seance$/, seance, 'accueil'],
+  [/^question\/(\d+)$/, question, null],
   [/^matieres$/, matieres, 'matieres'],
   [/^matiere\/(\w+)$/, matiere, 'matieres'],
   [/^cours\/(\d+)$/, cours, 'matieres'],
@@ -99,6 +102,11 @@ async function start() {
   if (theme !== 'auto') document.documentElement.dataset.theme = theme;
   renderChrome();
   window.addEventListener('hashchange', router);
+  // Cours importés avec une ancienne version du générateur : exercices automatiques refaits (progression conservée).
+  try {
+    const n = await regenerateOutdated();
+    if (n) toast(`Exercices automatiques mis à jour pour ${n} cours (générateur plus fiable).`);
+  } catch (e) { console.warn('Mise à jour des exercices impossible', e); }
   await router();
   // Demande au navigateur de ne jamais effacer les données (cours, résultats).
   try { await navigator.storage?.persist?.(); } catch { /* ignoré */ }

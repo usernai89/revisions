@@ -1,6 +1,6 @@
 // Extraction d'un Word (.docx) avec mammoth : titres, paragraphes, listes, tableaux.
 // Le document est découpé en parties, une par titre (pour citer « Partie … »).
-import { cleanLines } from '../analyze/text.js';
+import { cleanLines, upperRatio, countWords, BULLET_RE } from '../analyze/text.js';
 
 export async function extractDocx(data) {
   const mammoth = (await import('mammoth')).default;
@@ -17,6 +17,7 @@ export async function extractDocx(data) {
 export function htmlToSegments(html) {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
   const segments = [];
+  let tableId = 0;
   let cur = { loc: 'Début du document', lines: [] };
   const push = (text, kind) => cur.lines.push({ text, kind });
   const newSection = (title) => {
@@ -35,20 +36,23 @@ export function htmlToSegments(html) {
           walk(li);
         }
       } else if (tag === 'table') {
+        tableId += 1;
         for (const tr of el.querySelectorAll('tr')) {
-          const cells = [...tr.children].map((td) => td.textContent.trim()).filter(Boolean);
-          if (cells.length) cur.lines.push({ text: cells.join(' | '), kind: 'para', noJoin: true });
+          const cells = [...tr.children].map((td) => td.textContent.replace(/\s+/g, ' ').trim());
+          if (cells.some(Boolean)) cur.lines.push({ text: cells.filter(Boolean).join(' | '), kind: 'row', cells, table: `w${tableId}`, noJoin: true });
         }
       } else if (/^h[1-6]$/.test(tag)) {
         const text = el.textContent.trim();
-        if (text) { newSection(text); push(text, 'heading'); }
+        if (text) { newSection(text); cur.lines.push({ text, kind: 'heading', level: Number(tag[1]) }); }
       } else if (tag === 'p') {
         const text = el.textContent.trim();
         if (!text) continue;
         // Paragraphe court entièrement en gras = titre.
         const strong = el.querySelector('strong');
         const isBoldTitle = strong && strong.textContent.trim() === text && text.split(/\s+/).length <= 12 && !/[.;]$/.test(text);
-        if (isBoldTitle) { newSection(text); push(text, 'heading'); } else push(text, 'para');
+        // Paragraphe court entièrement en MAJUSCULES (« II. ASCARIDIOSE ») = titre aussi.
+        const isUpperTitle = upperRatio(text) >= 0.75 && countWords(text) >= 1 && countWords(text) <= 12 && !/[.;]$/.test(text) && !BULLET_RE.test(text) && text.replace(/[^\p{L}]/gu, '').length >= 4;
+        if (isBoldTitle || isUpperTitle) { newSection(text); push(text, 'heading'); } else push(text, 'para');
       } else {
         walk(el);
       }

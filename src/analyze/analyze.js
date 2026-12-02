@@ -1,7 +1,7 @@
 // Analyse d'un cours extrait : lisibilité, titre, matière, objectifs, notions.
 // Rien n'est inventé : tout provient des lignes du document.
 import { SUBJECTS } from '../core/subjects.js';
-import { BULLET_RE, countWords, normalize, stripBullet, looksLikeTitle } from './text.js';
+import { BULLET_RE, countWords, normalize, stripBullet, looksLikeTitle, sentenceCase } from './text.js';
 import { titleFromFileName } from '../import/index.js';
 
 /** Aplati les passages en blocs { text, kind, loc, seg, idx }. */
@@ -36,7 +36,7 @@ export function detectTitle(segments, fileName) {
   });
   const heading = candidates.find((l) => l.kind === 'heading');
   const pick = heading || candidates.find((l) => looksLikeTitle(l.text));
-  if (pick) return { title: pick.text.replace(/\s*:$/, ''), from: 'document' };
+  if (pick) return { title: sentenceCase(pick.text.replace(/\s*:$/, '').trim()), from: 'document' };
   return { title: titleFromFileName(fileName), from: 'fichier' };
 }
 
@@ -74,7 +74,7 @@ export function detectSubject(segments, title = '') {
 
 const OBJ_HEAD = /^(?:les\s+)?objectifs?(?:\s+(?:p[ée]dagogiques?|sp[ée]cifiques?|g[ée]n[ée]raux|g[ée]n[ée]ral|du cours|de la le[çc]on|d['’]apprentissage|d['’]enseignement|interm[ée]diaires?))*\s*:?\s*$/i;
 const OBJ_INTRO = /(?:à|a) la fin de (?:ce|cet|cette) (?:cours|enseignement|chapitre|le[çc]on)|l['’][ée]tudiant(?:e)? (?:doit|devra) [êe]tre capable|vous (?:devez|devrez) [êe]tre capables?|[êe]tre capable de\s*:?$/i;
-const OBJ_INLINE = /^objectif\s*(?:n°\s*)?\d*\s*[:.\-–]\s*(.{8,})$/i;
+const OBJ_INLINE = /^objectifs?\s*(?:g[ée]n[ée]ral|sp[ée]cifiques?|p[ée]dagogiques?|n°\s*\d+|\d+)?\s*[:.\-–]\s*(.{8,})$/i;
 const INFINITIVE = /^(?:d['’]\s*|de\s+)?([A-Za-zÀ-ÿ]+(?:er|ir|re|oir))\b/;
 
 export function isInfinitiveStart(text) {

@@ -6,6 +6,7 @@ import { todayStr, longDate } from '../core/dates.js';
 import { icon, esc, pageHeader, queryParams, empty, sourceTag, shuffled, plural } from '../ui.js';
 import { pickItems, scopeLabel, groupedCourseLinks, backFrom, endLabel } from './session.js';
 import { QCM_SERIES } from '../core/queue.js';
+import { reportItem } from './report.js';
 
 const QCM_SUBJECTS = SUBJECTS.filter((s) => s.mode === 'qcm');
 
@@ -22,7 +23,7 @@ export async function render(app) {
 
 async function renderHome(app) {
   const [items, courses, quizzes, subtopics, todayQueue, perSubject] = await Promise.all([
-    db.items.where('type').equals('qcm').toArray(), db.courses.toArray(), db.quizzes.orderBy('ts').reverse().toArray(), db.subtopics.toArray(),
+    db.items.where('type').equals('qcm').filter((i) => !i.disabled).toArray(), db.courses.toArray(), db.quizzes.orderBy('ts').reverse().toArray(), db.subtopics.toArray(),
     pickItems('qcm', { mode: 'jour' }),
     Promise.all(QCM_SUBJECTS.map((s) => pickItems('qcm', { matiere: s.id, mode: 'revision' }))),
   ]);
@@ -77,7 +78,16 @@ async function renderSession(app, q) {
         <p class="small muted">Une ou plusieurs réponses justes.</p>
         <div id="opts">${options.map((o, k) => `<label class="opt" data-k="${k}"><input type="checkbox" value="${k}"><span>${esc(o.text)}</span></label>`).join('')}</div>
         <div id="after"><button class="btn primary block" id="validate">Valider</button></div>
+        <div class="row" style="justify-content:center"><button class="btn sm ghost report" id="report">${icon('alert')} Signaler une erreur</button></div>
       </div>`;
+    app.querySelector('#report').addEventListener('click', async () => {
+      if ((await reportItem(item)) !== 'retiree') return;
+      // Question retirée : elle ne compte pas dans le score.
+      const k = details.findIndex((d) => d.itemId === item.id);
+      if (k >= 0) details.splice(k, 1);
+      series.splice(i, 1);
+      if (i < series.length) drawQuestion(); else if (details.length) await finish(); else location.hash = back;
+    });
     app.querySelectorAll('.opt input').forEach((cb) => cb.addEventListener('change', () => cb.closest('.opt').classList.toggle('sel', cb.checked)));
     app.querySelector('#validate').addEventListener('click', async () => {
       const selected = [...app.querySelectorAll('.opt input')].filter((x) => x.checked).map((x) => Number(x.value));

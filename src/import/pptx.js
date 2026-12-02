@@ -1,5 +1,7 @@
 // Extraction d'un PowerPoint (.pptx) diapositive par diapositive (+ notes du présentateur).
-import { cleanLines } from '../analyze/text.js';
+import { cleanLines, upperRatio, countWords } from '../analyze/text.js';
+
+let tableCount = 0;
 
 const tags = (el, name) => [...el.getElementsByTagName(name)];
 const slideNumber = (p) => Number(p.match(/slide(\d+)\.xml$/)[1]);
@@ -50,9 +52,10 @@ export function slideToLines(xml) {
     if (['sldNum', 'dt', 'ftr', 'hdr'].includes(phType)) continue;
     const isTitle = phType === 'title' || phType === 'ctrTitle';
     if (shape.tagName === 'p:graphicFrame') {
+      tableCount += 1;
       for (const tr of tags(shape, 'a:tr')) {
-        const cells = tags(tr, 'a:tc').map((tc) => tags(tc, 'a:p').map(paragraphText).join(' ').trim()).filter(Boolean);
-        if (cells.length) body.push({ text: cells.join(' | '), kind: 'para', noJoin: true });
+        const cells = tags(tr, 'a:tc').map((tc) => tags(tc, 'a:p').map(paragraphText).join(' ').replace(/\s+/g, ' ').trim());
+        if (cells.some(Boolean)) body.push({ text: cells.filter(Boolean).join(' | '), kind: 'row', cells, table: `p${tableCount}`, noJoin: true });
       }
       continue;
     }
@@ -63,6 +66,11 @@ export function slideToLines(xml) {
       const noBullet = tags(p, 'a:buNone').length > 0;
       const hasBullet = tags(p, 'a:buChar').length > 0 || tags(p, 'a:buAutoNum').length > 0;
       const bullet = hasBullet || ((phType === 'body' || phType === 'obj') && !noBullet);
+      // Ligne courte en MAJUSCULES dans le corps (« SIGNES FONCTIONNELS : ») = sous-titre.
+      if (upperRatio(text) >= 0.75 && countWords(text) >= 2 && countWords(text) <= 10 && !/[.;]$/.test(text)) {
+        body.push({ text, kind: 'heading', level: 2, noJoin: true });
+        continue;
+      }
       body.push({ text: bullet ? `- ${text}` : text, kind: bullet ? 'bullet' : 'para', noJoin: true });
     }
   }

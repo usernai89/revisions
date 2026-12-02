@@ -1,5 +1,5 @@
 // Extraction d'un PDF page par page (pdf.js), avec repérage des titres par la taille de police.
-import { cleanLines } from '../analyze/text.js';
+import { cleanLines, upperRatio, countWords, headingInfo, BULLET_RE } from '../analyze/text.js';
 
 async function loadPdfjs() {
   const pdfjs = await import('pdfjs-dist');
@@ -37,11 +37,24 @@ export async function extractPdf(data, onProgress = () => {}, pdfjsLib = null) {
   pages.forEach((lines) => new Set(lines.map((l) => l.text.trim())).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1)));
   const repeated = pdf.numPages >= 4 ? new Set([...counts].filter(([t, c]) => c > pdf.numPages / 2 && t.length < 90).map(([t]) => t)) : new Set();
 
+  // Niveaux des titres : la plus grande taille de police = niveau 1, la suivante = niveau 2…
+  const headingSizes = [...new Set(pages.flat().filter((l) => l.size >= body * 1.18).map((l) => Math.round(l.size)))].sort((a, b) => b - a);
+  const isHeading = (l) => {
+    const t = l.text.trim();
+    const words = countWords(t);
+    if (words > 16 || /[.;,]$/.test(t)) return false;
+    if (l.size >= body * 1.18) return true;
+    if (BULLET_RE.test(t) && !headingInfo(t).level) return false;
+    // Titres en MAJUSCULES ou numérotés en chiffres romains (« II. SIGNES CLINIQUES »), même à taille normale.
+    return (upperRatio(t) >= 0.75 && words >= 2 && t.replace(/[^\p{L}]/gu, '').length >= 6) || (headingInfo(t).level === 1 && words <= 12);
+  };
   const segments = pages.map((lines, i) => ({
     loc: `Page ${i + 1}`,
     lines: cleanLines(lines
       .filter((l) => !repeated.has(l.text.trim()))
-      .map((l) => ({ text: l.text, kind: l.size >= body * 1.18 && l.text.split(/\s+/).length <= 16 ? 'heading' : 'para' }))),
+      .map((l) => (isHeading(l)
+        ? { text: l.text, kind: 'heading', level: l.size >= body * 1.18 ? Math.min(3, headingSizes.indexOf(Math.round(l.size)) + 1) : undefined }
+        : { text: l.text, kind: 'para' }))),
   }));
   return { segments, pageCount: pdf.numPages };
 }

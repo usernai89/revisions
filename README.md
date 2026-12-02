@@ -57,7 +57,9 @@ npm run test:e2e     # test de bout en bout dans Chromium (taille Galaxy A52), a
 |---|---|
 | `src/import/` | Lecture des fichiers : `pdf.js` (page par page, titres repérés par la taille de police), `docx.js` (parties par titre), `pptx.js` (diapositive par diapositive + notes) |
 | `src/analyze/analyze.js` | Lisibilité, titre, matière probable, objectifs pédagogiques, notions |
-| `src/analyze/generate.js` | Flashcards, QCM et CROCS **construits uniquement à partir du texte du cours**, avec page/diapositive |
+| `src/analyze/structure.js` | Structure du cours : titres et niveaux (I., 1., a)), sous-titres, sujet de chaque ligne, tableaux, page de titre |
+| `src/analyze/generate.js` | Flashcards, QCM et CROCS **construits uniquement à partir du texte du cours**, avec page/diapositive, et contrôle qualité final |
+| `src/core/regenerate.js` | Mise à jour des exercices des cours déjà importés quand le générateur change (`GENERATOR_VERSION`) |
 | `src/ai/` | IA facultative (Claude, clé personnelle) + vérification : toute question dont la citation n’est pas dans le cours est rejetée |
 | `src/core/` | Base de données locale (IndexedDB), matières et emploi du temps, répétition espacée, révisions programmées, rappels, sauvegarde |
 | `src/sw.js` | Service worker : hors ligne + notifications Android |
